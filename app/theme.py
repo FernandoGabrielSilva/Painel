@@ -14,7 +14,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gio", "2.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 _CSS_DEFINE = re.compile(r"@define-color\s+([\w-]+)\s+([^;]+);")
 _CSS_ROOT_VAR = re.compile(r"([\w-]+)\s*:\s*([^;]+);")
@@ -37,11 +37,7 @@ def _cache_home() -> Path:
 
 
 def _to_hex(red: float, green: float, blue: float) -> str:
-    return "#{:02x}{:02x}{:02x}".format(
-        round(max(0.0, min(1.0, red)) * 255),
-        round(max(0.0, min(1.0, green)) * 255),
-        round(max(0.0, min(1.0, blue)) * 255),
-    )
+    return f"#{round(max(0.0, min(1.0, red)) * 255):02x}{round(max(0.0, min(1.0, green)) * 255):02x}{round(max(0.0, min(1.0, blue)) * 255):02x}"
 
 
 def _contrast_text(color: str) -> str:
@@ -329,7 +325,7 @@ class ThemeManager:
         display = Gdk.Display.get_default()
         if display is None:
             return
-        css = f"{self._colors.css_definitions()}\n{static_css}".encode("utf-8")
+        css = f"{self._colors.css_definitions()}\n{static_css}".encode()
         provider = Gtk.CssProvider()
         provider.load_from_data(css)
         if self._provider is not None:

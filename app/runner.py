@@ -106,7 +106,7 @@ class ScriptRunner:
                 stdout=slave,
                 stderr=slave,
                 env=env,
-                preexec_fn=self._child_setup,
+                preexec_fn=self._child_setup,  # noqa: PLW1509
                 close_fds=True,
             )
         except OSError as exc:

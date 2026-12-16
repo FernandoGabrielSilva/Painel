@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import tarfile
@@ -47,9 +46,8 @@ def _run_git(args: list[str], cwd: Path, timeout: int = 30) -> subprocess.Comple
             check=False,
         )
     except FileNotFoundError as exc:
-        cp = subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
-        return cp
-    except Exception as exc:
+        return subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
+    except (OSError, subprocess.SubprocessError) as exc:
         return subprocess.CompletedProcess(["git", *args], 1, "", str(exc))
 
 
@@ -157,10 +155,9 @@ def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
     upstream_ref = _run_git(["rev-parse", "@{u}"], root)
     local_short = local.stdout.strip() if local.returncode == 0 else ""
 
-    if upstream_ref.returncode != 0:
+    if upstream_ref.returncode != 0 and branch:
         # No upstream configured; try origin/<branch>
-        if branch:
-            upstream_ref = _run_git(["rev-parse", f"{remote}/{branch}"], root)
+        upstream_ref = _run_git(["rev-parse", f"{remote}/{branch}"], root)
     if upstream_ref.returncode != 0 or local_ref.returncode != 0:
         err = (upstream_ref.stderr or upstream_ref.stdout or "upstream não configurado").strip()
         return UpdateCheckResult(True, False, local=local_short, message_key="update_check_failed", error=err)
@@ -192,7 +189,7 @@ def perform_update(root: Path | None = None) -> UpdateResult:
 
     try:
         backup = create_backup(root)
-    except Exception as exc:
+    except (OSError, tarfile.TarError, RuntimeError) as exc:
         return UpdateResult(False, "backup_failed", error=str(exc), backup_path="")
 
     branch = _current_branch(root)
@@ -206,8 +203,13 @@ def perform_update(root: Path | None = None) -> UpdateResult:
         try:
             restore_backup(backup, root)
             return UpdateResult(False, "update_failed", error=err, backup_path=str(backup))
-        except Exception as restore_exc:
-            return UpdateResult(False, "update_failed", error=f"{err} (restore failed: {restore_exc})", backup_path=str(backup))
+        except (OSError, tarfile.TarError, RuntimeError) as restore_exc:
+            return UpdateResult(
+                False,
+                "update_failed",
+                error=f"{err} (restore failed: {restore_exc})",
+                backup_path=str(backup),
+            )
 
     return UpdateResult(True, "update_done", backup_path=str(backup))
 
@@ -217,6 +219,6 @@ def open_backups_folder() -> bool:
     path.mkdir(parents=True, exist_ok=True)
     try:
         subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
-    except Exception:
+    except OSError:
         return False
+    return True

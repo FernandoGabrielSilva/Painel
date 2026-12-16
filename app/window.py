@@ -10,14 +10,19 @@ import gi
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from .actions import Action, get_actions
 from .config import load_config, save_config
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, get_language, t
 from .runner import ScriptRunner
 from .theme import SystemColors, ThemeManager
-from .updater import check_for_updates, current_version, open_backups_folder, perform_update
+from .updater import (
+    check_for_updates,
+    current_version,
+    open_backups_folder,
+    perform_update,
+)
 
 _CSS = (Path(__file__).with_name("theme.css")).read_text(encoding="utf-8")
 _ANSI_SGR = re.compile(r"\x1b\[([0-9;]*)m")
@@ -1128,7 +1133,7 @@ class PanelWindow(Adw.ApplicationWindow):
         self._config["language"] = code
         try:
             save_config(self._config)
-        except Exception:
+        except OSError:
             pass
         self._apply_language()
 
@@ -1139,14 +1144,12 @@ class PanelWindow(Adw.ApplicationWindow):
         def work():
             result = check_for_updates()
             GLib.idle_add(self._on_check_updates_done, result)
-        import threading
         threading.Thread(target=work, daemon=True).start()
 
     def _on_check_updates_done(self, result: object) -> bool:
         from .updater import UpdateCheckResult
         assert isinstance(result, UpdateCheckResult)
         self._set_update_busy(False)
-        from datetime import datetime
         self._last_update_check = datetime.now().strftime("%H:%M:%S")
         self._last_check_label.set_label(self._t("last_checked", value=self._last_update_check))
         args = result.message_args or {}
@@ -1175,7 +1178,6 @@ class PanelWindow(Adw.ApplicationWindow):
         def work():
             result = perform_update()
             GLib.idle_add(self._on_update_done, result)
-        import threading
         threading.Thread(target=work, daemon=True).start()
 
     def _on_update_done(self, result: object) -> bool:
@@ -1203,7 +1205,6 @@ class PanelWindow(Adw.ApplicationWindow):
                 self._backup_label.set_visible(True)
             self._toast(self._t("update_failed", error=result.error or ""))
         self._version_label.set_label(self._t("version_label", version=current_version()))
-        from datetime import datetime
         self._last_update_check = datetime.now().strftime("%H:%M:%S")
         self._last_check_label.set_label(self._t("last_checked", value=self._last_update_check))
         return False
@@ -1328,10 +1329,15 @@ class PanelWindow(Adw.ApplicationWindow):
                     desc.set_label(self._action_desc(action))
                 status = item.get("status")
                 if isinstance(status, Gtk.Label) and not self._running:
-                    # reset idle status text when language changes
-                    current = status.get_label()
-                    # keep success/fail by checking css class presence
-                    has_state = any(status.has_css_class(c) for c in ("panel-status-line-running", "panel-status-line-ok", "panel-status-line-error"))
+                    # reset idle status text when language changes; keep success/error states
+                    has_state = any(
+                        status.has_css_class(c)
+                        for c in (
+                            "panel-status-line-running",
+                            "panel-status-line-ok",
+                            "panel-status-line-error",
+                        )
+                    )
                     if not has_state:
                         status.set_label(self._t("ready_to_run"))
                 cta = item.get("cta")

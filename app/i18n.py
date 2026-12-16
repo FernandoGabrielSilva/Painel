@@ -309,5 +309,5 @@ def t(key: str, lang: str, **kwargs: object) -> str:
     text = _STRINGS.get(lang, {}).get(key) or _STRINGS["en_US"].get(key) or _STRINGS["pt_BR"].get(key) or key
     try:
         return text.format(**kwargs)
-    except Exception:
+    except (KeyError, ValueError, IndexError):
         return text
