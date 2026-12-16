@@ -1,0 +1,138 @@
+/*
+ * Linguagem visual do Painel.
+ * Referências: Ptyxis (chrome de terminal + toasts e pill de modo admin),
+ * Loupe/Biblioteca (hero com gradiente suave e cartões Adwaita).
+ * Cores de interface vêm do tema do sistema; o terminal é sempre escuro.
+ */
+
+:root {
+  --panel-gap: 20px;
+  --panel-radius: 14px;
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Hero */
+.panel-hero {
+  background: linear-gradient(135deg, alpha(@accent_color, 0.20), alpha(@accent_color, 0.03));
+  border-radius: 18px;
+  border: 1px solid alpha(@accent_color, 0.22);
+}
+
+.panel-hero-icon-tile {
+  background-color: alpha(@accent_color, 0.16);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.panel-hero-icon {
+  color: @accent_color;
+}
+
+.panel-hero-title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.panel-badge {
+  color: @accent_color;
+  background-color: alpha(@accent_color, 0.14);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Ações */
+.panel-icon-tile {
+  background-color: alpha(@accent_color, 0.10);
+  border-radius: 10px;
+  padding: 6px;
+}
+
+.panel-action-icon {
+  color: @accent_color;
+}
+
+.panel-pill {
+  color: @accent_color;
+  background-color: alpha(@accent_color, 0.12);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.panel-about-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Terminal embutido */
+.panel-terminal {
+  background-color: #0d1117;
+  border-radius: 14px;
+  border: 1px solid #232b38;
+}
+
+.panel-terminal-header {
+  background-color: #161c27;
+  border-bottom: 1px solid #232b38;
+}
+
+.panel-terminal-title {
+  color: #8b95a7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.term-dot-red {
+  background-color: #ff5f57;
+  border-radius: 999px;
+  min-width: 10px;
+  min-height: 10px;
+}
+
+.term-dot-yellow {
+  background-color: #febc2e;
+  border-radius: 999px;
+  min-width: 10px;
+  min-height: 10px;
+}
+
+.term-dot-green {
+  background-color: #28c840;
+  border-radius: 999px;
+  min-width: 10px;
+  min-height: 10px;
+}
+
+.panel-terminal-view {
+  background-color: #0d1117;
+  color: #dfe6f2;
+  font-family: Monospace, "JetBrains Mono", "Fira Code", "Cascadia Code";
+  font-size: 12.5px;
+}
+
+.panel-terminal-input {
+  background-color: #161c27;
+  border-top: 1px solid #232b38;
+}
+
+.panel-prompt {
+  color: #4cc38a;
+  font-family: Monospace, "JetBrains Mono", monospace;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+/* Status */
+.panel-status-ok {
+  color: @success_color;
+}
+
+.panel-status-error {
+  color: @error_color;
+}

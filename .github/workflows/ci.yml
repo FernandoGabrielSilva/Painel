@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          python -m pip install --upgrade pip
+          python -m pip install ruff
+
+      - name: ShellCheck (scripts)
+        run: shellcheck -S warning app/scripts/*.sh scripts/*.sh run.sh
+
+      - name: Python syntax
+        run: python -m compileall app painel.py
+
+      - name: Ruff
+        run: ruff check app painel.py
