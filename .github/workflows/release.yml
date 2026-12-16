@@ -214,7 +214,12 @@ jobs:
             '  chmod 755 "${pkgdir}/usr/bin/painel"' \
             '}' > /tmp/build/PKGBUILD
           chown -R builder:builder /tmp/build
-          su builder -c "cd /tmp/build && makepkg -f --noconfirm"
+          cd /tmp/build
+          if command -v runuser >/dev/null 2>&1; then
+            runuser -u builder -- makepkg -f --noconfirm
+          else
+            su builder -s /bin/bash -c "cd /tmp/build && makepkg -f --noconfirm"
+          fi
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp /tmp/build/painel-*.pkg.tar.* "$GITHUB_WORKSPACE/dist/"
           cd "$GITHUB_WORKSPACE/dist"
