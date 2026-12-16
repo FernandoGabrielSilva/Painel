@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from . import __version__
 from .config import backups_dir
 
 
@@ -57,13 +58,8 @@ def is_git_repo(root: Path | None = None) -> bool:
 
 
 def current_version(root: Path | None = None) -> str:
-    root = root or project_root()
-    if not is_git_repo(root):
-        return "local"
-    proc = _run_git(["rev-parse", "--short", "HEAD"], root)
-    if proc.returncode == 0 and proc.stdout.strip():
-        return proc.stdout.strip()
-    return "unknown"
+    """Return the installed app version (not a commit hash)."""
+    return __version__
 
 
 def _remote_name(root: Path) -> str:
@@ -134,37 +130,39 @@ def restore_backup(backup_path: Path, root: Path | None = None) -> None:
 
 def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
     root = root or project_root()
+    local_version = current_version(root)
     if not is_git_repo(root):
-        return UpdateCheckResult(False, False, message_key="update_no_git")
+        return UpdateCheckResult(False, False, local=local_version, message_key="update_no_git")
 
     remote = _remote_name(root)
     if not remote:
-        return UpdateCheckResult(False, False, local=current_version(root), message_key="update_no_remote")
+        return UpdateCheckResult(False, False, local=local_version, message_key="update_no_remote")
 
     branch = _current_branch(root)
-    fetch_args = ["fetch", "--quiet", remote]
+    fetch_args = ["fetch", "--quiet", "--tags", remote]
     if branch:
         fetch_args.append(branch)
     proc = _run_git(fetch_args, root, timeout=60)
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout or "erro desconhecido").strip()
-        return UpdateCheckResult(True, False, local=current_version(root), message_key="update_check_failed", error=err)
+        return UpdateCheckResult(
+            True, False, local=local_version, message_key="update_check_failed", error=err
+        )
 
-    local = _run_git(["rev-parse", "--short", "HEAD"], root)
     local_ref = _run_git(["rev-parse", "HEAD"], root)
     upstream_ref = _run_git(["rev-parse", "@{u}"], root)
-    local_short = local.stdout.strip() if local.returncode == 0 else ""
 
     if upstream_ref.returncode != 0 and branch:
         # No upstream configured; try origin/<branch>
         upstream_ref = _run_git(["rev-parse", f"{remote}/{branch}"], root)
     if upstream_ref.returncode != 0 or local_ref.returncode != 0:
         err = (upstream_ref.stderr or upstream_ref.stdout or "upstream não configurado").strip()
-        return UpdateCheckResult(True, False, local=local_short, message_key="update_check_failed", error=err)
+        return UpdateCheckResult(
+            True, False, local=local_version, message_key="update_check_failed", error=err
+        )
 
     local_full = local_ref.stdout.strip()
     remote_full = upstream_ref.stdout.strip()
-    remote_short = remote_full[:7]
     has_update = local_full != remote_full
     # Only report update when remote is ahead (or diverged) - use merge-base check.
     if has_update:
@@ -173,8 +171,10 @@ def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
             # local is ahead of remote
             has_update = False
     if has_update:
-        return UpdateCheckResult(True, True, local=local_short, remote=remote_short, message_key="update_available")
-    return UpdateCheckResult(True, False, local=local_short or remote_short, remote=remote_short, message_key="update_up_to_date")
+        return UpdateCheckResult(True, True, local=local_version, remote="", message_key="update_available")
+    return UpdateCheckResult(
+        True, False, local=local_version, remote=local_version, message_key="update_up_to_date"
+    )
 
 
 def perform_update(root: Path | None = None) -> UpdateResult:

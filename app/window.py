@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
+from . import __version__
 from .actions import Action, get_actions
 from .config import load_config, save_config
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, get_language, t
@@ -26,7 +27,7 @@ from .updater import (
 
 _CSS = (Path(__file__).with_name("theme.css")).read_text(encoding="utf-8")
 _ANSI_SGR = re.compile(r"\x1b\[([0-9;]*)m")
-_PAGES = ("overview", "actions", "terminal", "settings")
+_PAGES = ("overview", "actions", "terminal", "settings", "about")
 _TRANSITION_MS = 220
 
 _ANSI_COLORS = {
@@ -154,6 +155,7 @@ class PanelWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._build_actions_page(), "actions")
         self._stack.add_named(self._build_terminal_page(), "terminal")
         self._stack.add_named(self._build_settings_page(), "settings")
+        self._stack.add_named(self._build_about_page(), "about")
 
         split = Adw.NavigationSplitView()
         split.set_min_sidebar_width(210)
@@ -181,22 +183,9 @@ class PanelWindow(Adw.ApplicationWindow):
         return scroll
 
     def _build_about_button(self) -> Gtk.Widget:
-        self._about_button = Gtk.MenuButton(icon_name="open-menu-symbolic", tooltip_text=self._t("about"))
-        popover = Gtk.Popover()
-        box = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=6,
-            margin_start=16,
-            margin_end=16,
-            margin_top=14,
-            margin_bottom=14,
-        )
-        self._about_title = Gtk.Label(label=self._t("app_title"), xalign=0, css_classes=["panel-about-title"])
-        self._about_body = Gtk.Label(label=self._t("about_body"), xalign=0, wrap=True)
-        box.append(self._about_title)
-        box.append(self._about_body)
-        popover.set_child(box)
-        self._about_button.set_popover(popover)
+        self._about_button = Gtk.Button(icon_name="help-about-symbolic", tooltip_text=self._t("about"))
+        self._about_button.add_css_class("flat")
+        self._about_button.connect("clicked", lambda *_: self._show_page("about"))
         return self._about_button
 
     def _build_sidebar(self) -> Adw.NavigationPage:
@@ -244,6 +233,7 @@ class PanelWindow(Adw.ApplicationWindow):
             ("actions", self._t("actions"), "system-run-symbolic"),
             ("terminal", self._t("terminal"), "utilities-terminal-symbolic"),
             ("settings", self._t("settings"), "emblem-system-symbolic"),
+            ("about", self._t("about"), "help-about-symbolic"),
         ):
             button = self._nav_button(label, icon_name)
             button.connect("clicked", self._on_nav_clicked, key)
@@ -1026,6 +1016,88 @@ class PanelWindow(Adw.ApplicationWindow):
     def _toast(self, message: str) -> None:
         self._toasts.add_toast(Adw.Toast.new(message))
 
+    # ---- página: sobre ---------------------------------------------------
+
+    def _build_about_page(self) -> Gtk.Widget:
+        content = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=20,
+            margin_start=28,
+            margin_end=28,
+            margin_top=24,
+            margin_bottom=28,
+        )
+
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self._about_page_title = Gtk.Label(
+            label=self._t("about_page_title"), xalign=0, css_classes=["panel-section-title"]
+        )
+        self._about_page_desc = Gtk.Label(
+            label=self._t("about_page_desc"), xalign=0, wrap=True, css_classes=["panel-section-desc"]
+        )
+        header.append(self._about_page_title)
+        header.append(self._about_page_desc)
+        content.append(header)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, css_classes=["panel-settings-card"])
+        inner = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=16,
+            margin_start=18,
+            margin_end=18,
+            margin_top=18,
+            margin_bottom=18,
+        )
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        logo = Gtk.Box(css_classes=["panel-logo"], valign=Gtk.Align.START)
+        logo_icon = Gtk.Image.new_from_icon_name("applications-system-symbolic")
+        logo_icon.set_pixel_size(28)
+        logo.append(logo_icon)
+        top.append(logo)
+
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
+        self._about_name = Gtk.Label(label=self._t("app_title"), xalign=0, css_classes=["panel-card-title"])
+        self._about_version = Gtk.Label(
+            label=self._t("version_label", version=__version__),
+            xalign=0,
+            css_classes=["panel-card-meta"],
+        )
+        title_box.append(self._about_name)
+        title_box.append(self._about_version)
+        top.append(title_box)
+        inner.append(top)
+
+        self._about_description = Gtk.Label(
+            label=self._t("about_description"),
+            xalign=0,
+            wrap=True,
+            css_classes=["panel-section-desc"],
+        )
+        inner.append(self._about_description)
+        inner.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+
+        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self._about_rows = {}
+        for key, label_key, value in (
+            ("version", "about_version", __version__),
+            ("tech", "about_tech", self._t("about_tech_value")),
+            ("theme", "about_theme", self._t("about_theme_value")),
+            ("license", "about_license", self._t("about_license_value")),
+        ):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            name = Gtk.Label(label=self._t(label_key), xalign=0, hexpand=True, css_classes=["panel-card-meta"])
+            val = Gtk.Label(label=value, xalign=1, wrap=True, css_classes=["panel-status-line"])
+            row.append(name)
+            row.append(val)
+            details.append(row)
+            self._about_rows[key] = (name, val, label_key)
+        inner.append(details)
+
+        card.append(inner)
+        content.append(card)
+        return self._build_scrolled_page(content)
+
     # ---- página: configurações -------------------------------------------
 
     def _build_settings_page(self) -> Gtk.Widget:
@@ -1235,15 +1307,17 @@ class PanelWindow(Adw.ApplicationWindow):
             self._header_title.set_label(self._t("app_title"))
         if hasattr(self, "_about_button"):
             self._about_button.set_tooltip_text(self._t("about"))
-        if hasattr(self, "_about_title"):
-            self._about_title.set_label(self._t("app_title"))
-        if hasattr(self, "_about_body"):
-            self._about_body.set_label(self._t("about_body"))
 
         # Sidebar
         if hasattr(self, "_nav_title"):
             self._nav_title.set_label(self._t("nav"))
-        nav_labels = {"overview": "overview", "actions": "actions", "terminal": "terminal", "settings": "settings"}
+        nav_labels = {
+            "overview": "overview",
+            "actions": "actions",
+            "terminal": "terminal",
+            "settings": "settings",
+            "about": "about",
+        }
         for key, tkey in nav_labels.items():
             btn = self._nav.get(key)
             if not btn:
@@ -1377,6 +1451,29 @@ class PanelWindow(Adw.ApplicationWindow):
             self._last_check_label.set_label(self._t("last_checked", value=val))
         if hasattr(self, "_backup_label") and not self._backup_label.get_visible():
             pass
+
+        # About page
+        if hasattr(self, "_about_page_title"):
+            self._about_page_title.set_label(self._t("about_page_title"))
+        if hasattr(self, "_about_page_desc"):
+            self._about_page_desc.set_label(self._t("about_page_desc"))
+        if hasattr(self, "_about_name"):
+            self._about_name.set_label(self._t("app_title"))
+        if hasattr(self, "_about_description"):
+            self._about_description.set_label(self._t("about_description"))
+        if hasattr(self, "_about_version"):
+            self._about_version.set_label(self._t("version_label", version=__version__))
+        if hasattr(self, "_about_rows"):
+            for key, (name, val, label_key) in self._about_rows.items():
+                name.set_label(self._t(label_key))
+                if key == "version":
+                    val.set_label(__version__)
+                elif key == "tech":
+                    val.set_label(self._t("about_tech_value"))
+                elif key == "theme":
+                    val.set_label(self._t("about_theme_value"))
+                elif key == "license":
+                    val.set_label(self._t("about_license_value"))
 
     def do_close_request(self, *args):  # type: ignore[override]
         self._theme.close()
