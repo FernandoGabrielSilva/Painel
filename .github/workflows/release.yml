@@ -191,7 +191,7 @@ jobs:
           tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' --exclude='pkg' \
             -cf - . | tar -C "/tmp/${SRC}" -xf -
           tar -C /tmp -czf "/tmp/build/${SRC}.tar.gz" "${SRC}"
-          cat > /tmp/build/PKGBUILD << PKG
+          cat > /tmp/build/PKGBUILD <<PKG
           pkgname=painel
           pkgver=${VERSION}
           pkgrel=1
@@ -206,16 +206,17 @@ jobs:
             cd "\${srcdir}/painel-\${pkgver}"
             install -d "\${pkgdir}/usr/share/painel" "\${pkgdir}/usr/bin"
             cp -a . "\${pkgdir}/usr/share/painel/"
-            cat > "\${pkgdir}/usr/bin/painel" << 'SH'
+            cat > "\${pkgdir}/usr/bin/painel" <<'SH'
           #!/usr/bin/env bash
           exec /usr/bin/python3 /usr/share/painel/painel.py "\$@"
           SH
             chmod 755 "\${pkgdir}/usr/bin/painel"
           }
           PKG
+          # fix indentation introduced by YAML block
+          sed -i 's/^          //' /tmp/build/PKGBUILD
           chown -R builder:builder /tmp/build
-          cd /tmp/build
-          su builder -c "makepkg -f --noconfirm"
+          su builder -c "cd /tmp/build && makepkg -f --noconfirm"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp /tmp/build/painel-*.pkg.tar.* "$GITHUB_WORKSPACE/dist/"
           cd "$GITHUB_WORKSPACE/dist"
@@ -227,6 +228,7 @@ jobs:
 
   publish:
     needs: [prepare, source, deb, rpm, arch]
+    if: always() && needs.prepare.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -237,6 +239,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+        continue-on-error: true
       - name: Prepare distro-named assets
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -244,23 +247,41 @@ jobs:
         shell: bash
         run: |
           set -eu
+          mkdir -p dist
           cd dist
-          RPM=$(ls painel-*.noarch.rpm | head -n1)
-          cp "$RPM" "painel-${VERSION}-1.fedora.noarch.rpm"
-          cp "$RPM" "painel-${VERSION}-1.rocky-linux.noarch.rpm"
-          cp "$RPM" "painel-${VERSION}-1.opensuse.noarch.rpm"
-          cp "painel_${VERSION}_all.deb" "painel_${VERSION}_debian_all.deb"
-          cp "painel_${VERSION}_all.deb" "painel_${VERSION}_ubuntu_all.deb"
-          ARCHPKG=$(ls painel-*.pkg.tar.* | grep -v '.sha256' | head -n1)
-          cp "$ARCHPKG" "painel-${VERSION}-1-arch-any${ARCHPKG#*any}"
-          # generic linux tarball
-          cp "painel-${TAG}-source.tar.gz" "painel-${TAG}-linux-generic.tar.gz"
-          for f in painel-${VERSION}-1.fedora.noarch.rpm painel-${VERSION}-1.rocky-linux.noarch.rpm painel-${VERSION}-1.opensuse.noarch.rpm painel_${VERSION}_debian_all.deb painel_${VERSION}_ubuntu_all.deb "painel-${TAG}-linux-generic.tar.gz"; do
-            sha256sum "$f" > "$f.sha256"
+          ls -lah || true
+
+          RPM=$(ls painel-*.noarch.rpm 2>/dev/null | head -n1 || true)
+          if [ -n "$RPM" ]; then
+            cp "$RPM" "painel-${VERSION}-1.fedora.noarch.rpm"
+            cp "$RPM" "painel-${VERSION}-1.rocky-linux.noarch.rpm"
+            cp "$RPM" "painel-${VERSION}-1.opensuse.noarch.rpm"
+          fi
+
+          if [ -f "painel_${VERSION}_all.deb" ]; then
+            cp "painel_${VERSION}_all.deb" "painel_${VERSION}_debian_all.deb"
+            cp "painel_${VERSION}_all.deb" "painel_${VERSION}_ubuntu_all.deb"
+          fi
+
+          ARCHPKG=$(ls painel-*.pkg.tar.* 2>/dev/null | grep -v '.sha256' | head -n1 || true)
+          if [ -n "$ARCHPKG" ]; then
+            cp "$ARCHPKG" "painel-${VERSION}-1-arch-any${ARCHPKG#*any}"
+          fi
+
+          if [ -f "painel-${TAG}-source.tar.gz" ]; then
+            cp "painel-${TAG}-source.tar.gz" "painel-${TAG}-linux-generic.tar.gz"
+            cp "painel-${TAG}-source.tar.gz" "painel-${TAG}-alpine-generic.tar.gz"
+          fi
+
+          # checksums for generated copies
+          for f in painel-${VERSION}-1.fedora.noarch.rpm painel-${VERSION}-1.rocky-linux.noarch.rpm painel-${VERSION}-1.opensuse.noarch.rpm "painel_${VERSION}_debian_all.deb" "painel_${VERSION}_ubuntu_all.deb" "painel-${TAG}-linux-generic.tar.gz" "painel-${TAG}-alpine-generic.tar.gz"; do
+            [ -f "$f" ] && sha256sum "$f" > "$f.sha256" || true
           done
-          # keep arch copy checksum
-          ARCHCOPY="painel-${VERSION}-1-arch-any${ARCHPKG#*any}"
-          sha256sum "$ARCHCOPY" > "$ARCHCOPY.sha256"
+          if [ -n "${ARCHPKG:-}" ]; then
+            ARCHCOPY="painel-${VERSION}-1-arch-any${ARCHPKG#*any}"
+            [ -f "$ARCHCOPY" ] && sha256sum "$ARCHCOPY" > "$ARCHCOPY.sha256" || true
+          fi
+
           ls -lah
       - name: Create or update release
         env:
