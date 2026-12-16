@@ -1,138 +1,259 @@
 /*
- * Linguagem visual do Painel.
- * Referências: Ptyxis (chrome de terminal + toasts e pill de modo admin),
- * Loupe/Biblioteca (hero com gradiente suave e cartões Adwaita).
- * Cores de interface vêm do tema do sistema; o terminal é sempre escuro.
+ * Painel — linguagem visual escura (padrão do app).
+ * Referências: Ptyxis (terminal/chrome), Loupe e GNOME HIG (hero e cartões).
+ * Tokens centralizados; cores em hex com alpha para não depender do tema do sistema.
  */
 
 :root {
-  --panel-gap: 20px;
-  --panel-radius: 14px;
+  --panel-gap: 22px;
+  --panel-radius: 16px;
+  --panel-accent: #a99cff;
+  --panel-surface: #121824;
+  --panel-border: #232c3c;
   --duration-fast: 150ms;
   --duration-base: 220ms;
   --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Hero */
-.panel-hero {
-  background: linear-gradient(135deg, alpha(@accent_color, 0.20), alpha(@accent_color, 0.03));
-  border-radius: 18px;
-  border: 1px solid alpha(@accent_color, 0.22);
+window {
+  background-color: #0a0e15;
+  color: #e8ecf5;
 }
 
-.panel-hero-icon-tile {
-  background-color: alpha(@accent_color, 0.16);
-  border-radius: 14px;
-  padding: 12px;
-}
+/* ---- Sidebar ---------------------------------------------------------- */
 
-.panel-hero-icon {
-  color: @accent_color;
-}
-
-.panel-hero-title {
-  font-size: 26px;
+.panel-brand {
+  font-size: 19px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.14em;
+  color: #f2f4fb;
 }
 
-.panel-badge {
-  color: @accent_color;
-  background-color: alpha(@accent_color, 0.14);
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 11px;
+.panel-brand-sub {
+  color: #8b96ad;
+  font-size: 10px;
   font-weight: 700;
+  letter-spacing: 0.16em;
 }
 
-/* Ações */
-.panel-icon-tile {
-  background-color: alpha(@accent_color, 0.10);
-  border-radius: 10px;
-  padding: 6px;
-}
-
-.panel-action-icon {
-  color: @accent_color;
-}
-
-.panel-pill {
-  color: @accent_color;
-  background-color: alpha(@accent_color, 0.12);
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.panel-about-title {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-/* Terminal embutido */
-.panel-terminal {
-  background-color: #0d1117;
+.panel-logo {
+  background-color: #7c6cf52e;
+  color: #a99cff;
   border-radius: 14px;
-  border: 1px solid #232b38;
+  padding: 10px;
 }
 
-.panel-terminal-header {
-  background-color: #161c27;
-  border-bottom: 1px solid #232b38;
+.panel-side-label {
+  color: #5f6b82;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
 }
 
-.panel-terminal-title {
-  color: #8b95a7;
-  font-size: 12px;
+.panel-nav {
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #a8b2c7;
   font-weight: 600;
 }
 
-.term-dot-red {
-  background-color: #ff5f57;
-  border-radius: 999px;
-  min-width: 10px;
-  min-height: 10px;
+.panel-nav:hover {
+  background-color: #192131;
 }
 
-.term-dot-yellow {
-  background-color: #febc2e;
-  border-radius: 999px;
-  min-width: 10px;
-  min-height: 10px;
+.panel-nav-active {
+  background-color: #7c6cf526;
+  border-color: #7c6cf554;
+  color: #cbc2ff;
 }
 
-.term-dot-green {
-  background-color: #28c840;
+.panel-online {
+  color: #6ee7b7;
+  background-color: #34d39924;
   border-radius: 999px;
-  min-width: 10px;
-  min-height: 10px;
+  padding: 3px 9px;
+  font-size: 10px;
+  font-weight: 800;
 }
+
+.panel-side-card {
+  background-color: #121824;
+  border: 1px solid #232c3c;
+  border-radius: 14px;
+}
+
+/* ---- Hero ------------------------------------------------------------- */
+
+.panel-hero {
+  background-image: linear-gradient(135deg, #7c6cf54d, #35d6c00f);
+  border: 1px solid #7c6cf561;
+  border-radius: 20px;
+}
+
+.panel-eyebrow {
+  color: #a99cff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.panel-hero-title {
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f6f7fc;
+}
+
+.panel-hero-desc {
+  color: #aab4c8;
+  font-size: 13px;
+}
+
+.panel-hero-art {
+  color: #7c6cf573;
+}
+
+.panel-chip {
+  color: #cbc2ff;
+  background-color: #7c6cf52e;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.panel-chip-alt {
+  color: #8ff0e0;
+  background-color: #35d6c024;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ---- Seções e cards de ação ------------------------------------------- */
+
+.panel-section-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #f0f3fa;
+}
+
+.panel-section-desc {
+  color: #8590a6;
+  font-size: 12.5px;
+}
+
+.panel-action-card {
+  background-color: #121824;
+  border: 1px solid #232c3c;
+  border-radius: 16px;
+  color: #f2f4fb;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.panel-action-card:hover {
+  background-color: #192131;
+  border-color: #7c6cf5a6;
+}
+
+.panel-action-card:active {
+  background-color: #202a3d;
+}
+
+.panel-action-card:disabled {
+  opacity: 0.55;
+}
+
+.panel-card-icon {
+  background-color: #7c6cf529;
+  color: #a99cff;
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.panel-card-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #f2f4fb;
+}
+
+.panel-card-desc {
+  color: #98a3b9;
+  font-size: 12px;
+}
+
+.panel-cta {
+  color: #a99cff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.panel-pill {
+  color: #a99cff;
+  background-color: #7c6cf529;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.panel-mode {
+  color: #8ff0e0;
+  background-color: #35d6c01f;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* ---- Terminal embutido ------------------------------------------------ */
+
+.panel-terminal {
+  background-color: #080b11;
+  border: 1px solid #20293a;
+  border-radius: 16px;
+}
+
+.panel-terminal-header {
+  background-color: #111722;
+  border-bottom: 1px solid #20293a;
+}
+
+.panel-terminal-title {
+  color: #8490a6;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.term-dot-red { background-color: #ff5f57; border-radius: 999px; min-width: 10px; min-height: 10px; }
+.term-dot-yellow { background-color: #febc2e; border-radius: 999px; min-width: 10px; min-height: 10px; }
+.term-dot-green { background-color: #28c840; border-radius: 999px; min-width: 10px; min-height: 10px; }
 
 .panel-terminal-view {
-  background-color: #0d1117;
+  background-color: #080b11;
   color: #dfe6f2;
   font-family: Monospace, "JetBrains Mono", "Fira Code", "Cascadia Code";
   font-size: 12.5px;
 }
 
 .panel-terminal-input {
-  background-color: #161c27;
-  border-top: 1px solid #232b38;
+  background-color: #111722;
+  border-top: 1px solid #20293a;
 }
 
 .panel-prompt {
-  color: #4cc38a;
+  color: #6ee7b7;
   font-family: Monospace, "JetBrains Mono", monospace;
   font-weight: 800;
   font-size: 14px;
 }
 
-/* Status */
-.panel-status-ok {
-  color: @success_color;
-}
+/* ---- Status e estados ------------------------------------------------- */
 
-.panel-status-error {
-  color: @error_color;
-}
+.panel-status-ok { color: #6ee7b7; }
+.panel-status-error { color: #ff7a7a; }
+.panel-about-title { font-size: 15px; font-weight: 700; }

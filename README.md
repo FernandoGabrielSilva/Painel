@@ -1,27 +1,21 @@
 # Painel
 
-Aplicativo desktop moderno para Linux, feito com **Python + GTK 4 + libadwaita**.  
-Janela própria, cartões de ação e **terminal PTY embutido** — sem abrir navegador e sem depender de terminal externo.
+Aplicativo desktop moderno para Linux, feito com **Python + GTK 4 + libadwaita**.
+Janela própria, **tema escuro autoral**, sidebar de navegação e **terminal PTY embutido** — sem abrir navegador e sem depender de terminal externo.
 
 ## Design
 
-Inspirado em **Ptyxis** (terminal GTK4/libadwaita), **Loupe/Biblioteca** (apps GTK4 modernos) e GNOME HIG:
+Referências: **Ptyxis** (terminal GNOME em GTK4/libadwaita), **Loupe/Biblioteca** (apps GTK4 modernos) e GNOME HIG.
 
-- Hero com gradiente suave e badge `GTK 4`
-- Ações em `Adw.ActionRow` com ícone, descrição, pill `admin`, spinner e botão **Executar**
-- Terminal integrado com header de três pontos, botões **Parar / Copiar / Limpar**, cores ANSI e campo de entrada (`$`)
-- Barra de status com pill de modo: `ocioso` → `executando` → `sucesso`/`erro`
-- Toasts de conclusão; tema claro/escuro segue o sistema
+- **Tema escuro** próprio do app, com superfícies `#0a0e15 / #121824`, acento violeta `#a99cff` e verde `#6ee7b7`
+- **Sidebar** com marca `PAINEL / SYSTEM TOOLS`, navegação entre Visão geral → Ações → Terminal e cartão de status `ONLINE`
+- **Hero** em gradiente com título grande, descrição e chips `2 ações` / `terminal integrado`
+- **Ações** em cards grandes clicáveis: tile de ícone, título, descrição, pill `ADMIN` e CTA `Executar →`
+- **Terminal integrado** com header de três pontos, botões **Parar / Copiar / Limpar**, cores ANSI e linha de entrada `$`
+- **Barra de status** com pill de modo: `ocioso` → `executando` → `sucesso` / `erro`
+- Toasts de conclusão; foco e navegação por teclado nativos do GTK
 
-O terminal é um **PTY real**: você pode digitar a senha do sudo e responder perguntas dos scripts dentro do app.
-
-## Tecnologias
-
-- Python 3 + PyGObject
-- GTK 4 + libadwaita
-- `pty` da biblioteca padrão para o terminal embutido
-
-GTK/libadwaita são bibliotecas nativas do sistema; todo o código e os scripts do app ficam nesta pasta. O instalador delas está incluído.
+O terminal é um **PTY real**: você digita a senha do sudo e responde perguntas dos scripts dentro do app.
 
 ## Rodar
 
@@ -54,8 +48,8 @@ run.sh                # atalho
 scripts/install-deps.sh
 app/
   main.py             # Adw.Application
-  window.py           # janela, cartões, terminal, ANSI
-  theme.css           # tokens visuais
+  window.py           # sidebar, hero, cards, terminal, ANSI
+  theme.css           # tokens e tema escuro
   runner.py           # PTY + stream de saída + entrada
   actions.py          # registro das ações
   scripts/            # scripts embutidos
