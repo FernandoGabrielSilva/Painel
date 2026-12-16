@@ -18,6 +18,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Build release asset
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          NAME="painel-${TAG}"
+          mkdir -p "dist/${NAME}"
+          cp -a app painel.py run.sh scripts README.md "dist/${NAME}/"
+          [ -d docs ] && cp -a docs "dist/${NAME}/" || true
+          [ -f LICENSE ] && cp -a LICENSE "dist/${NAME}/" || true
+          find "dist/${NAME}" -type d -name '__pycache__' -prune -exec rm -rf {} +
+          find "dist/${NAME}" -type f -name '*.pyc' -delete
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+          (cd dist && sha256sum "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256")
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -25,7 +40,8 @@ jobs:
         run: |
           set -eu
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists"
+            echo "Release $TAG already exists, uploading assets if missing"
+            gh release upload "$TAG" "dist/painel-${TAG}.tar.gz" "dist/painel-${TAG}.tar.gz.sha256" --clobber
             exit 0
           fi
 
@@ -38,6 +54,12 @@ jobs:
             else
               git log --pretty=format:'- %s' "${TAG}"
             fi
+            echo
+            echo
+            echo "## Download"
+            echo
+            echo "- \`painel-${TAG}.tar.gz\` — source package (run with \`./run.sh\` or \`python3 painel.py\`)"
+            echo "- \`painel-${TAG}.tar.gz.sha256\` — checksum"
           } > /tmp/release-notes.md
 
           PRERELEASE="false"
@@ -48,4 +70,6 @@ jobs:
           gh release create "$TAG" \
             --title "$TAG" \
             --notes-file /tmp/release-notes.md \
-            --prerelease="$PRERELEASE"
+            --prerelease="$PRERELEASE" \
+            "dist/painel-${TAG}.tar.gz" \
+            "dist/painel-${TAG}.tar.gz.sha256"
