@@ -25,11 +25,15 @@ jobs:
           set -eu
           NAME="painel-${TAG}"
           mkdir -p "dist/${NAME}"
-          cp -a app painel.py run.sh scripts README.md "dist/${NAME}/"
-          [ -d docs ] && cp -a docs "dist/${NAME}/" || true
-          [ -f LICENSE ] && cp -a LICENSE "dist/${NAME}/" || true
-          find "dist/${NAME}" -type d -name '__pycache__' -prune -exec rm -rf {} +
-          find "dist/${NAME}" -type f -name '*.pyc' -delete
+
+          tar \
+            --exclude='.git' \
+            --exclude='__pycache__' \
+            --exclude='*.pyc' \
+            --exclude='.ruff_cache' \
+            --exclude='dist' \
+            -cf - . | tar -C "dist/${NAME}" -xf -
+
           tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
           (cd dist && sha256sum "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256")
 
@@ -58,7 +62,7 @@ jobs:
             echo
             echo "## Download"
             echo
-            echo "- \`painel-${TAG}.tar.gz\` — source package (run with \`./run.sh\` or \`python3 painel.py\`)"
+            echo "- \`painel-${TAG}.tar.gz\` — pacote completo do projeto (inclui \`.github/workflows\`, código, scripts e docs)"
             echo "- \`painel-${TAG}.tar.gz.sha256\` — checksum"
           } > /tmp/release-notes.md
 
