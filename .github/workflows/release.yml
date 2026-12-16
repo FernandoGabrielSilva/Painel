@@ -173,57 +173,57 @@ jobs:
     steps:
       - name: Install tools
         run: |
-          pacman -Syu --noconfirm --needed base-devel git tar gzip nodejs
+          pacman -Syu --noconfirm --needed base-devel git tar gzip zstd nodejs
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.tag }}
       - name: Build Arch package
         env:
-          TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -eu
-          useradd -m builder || true
-          mkdir -p /tmp/build
-          SRC="painel-${VERSION}"
-          mkdir -p "/tmp/${SRC}"
+          ROOT="/tmp/pkgroot"
+          mkdir -p "$ROOT/usr/share/painel" "$ROOT/usr/bin"
           tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' --exclude='pkg' \
-            -cf - . | tar -C "/tmp/${SRC}" -xf -
-          tar -C /tmp -czf "/tmp/build/${SRC}.tar.gz" "${SRC}"
-          printf '%s\n' \
-            "pkgname=painel" \
-            "pkgver=${VERSION}" \
-            "pkgrel=1" \
-            "pkgdesc='Painel - GTK system tools panel'" \
-            "arch=('any')" \
-            "url='https://github.com/FernandoGabrielSilva/Painel'" \
-            "license=('MIT')" \
-            "depends=('python' 'python-gobject' 'gtk4' 'libadwaita')" \
-            'source=("painel-${pkgver}.tar.gz")' \
-            "sha256sums=('SKIP')" \
-            '' \
-            'package() {' \
-            '  cd "${srcdir}/painel-${pkgver}"' \
-            '  install -d "${pkgdir}/usr/share/painel" "${pkgdir}/usr/bin"' \
-            '  cp -a . "${pkgdir}/usr/share/painel/"' \
-            '  cat > "${pkgdir}/usr/bin/painel" <<'\''SH'\''' \
-            '#!/usr/bin/env bash' \
-            'exec /usr/bin/python3 /usr/share/painel/painel.py "$@"' \
-            'SH' \
-            '  chmod 755 "${pkgdir}/usr/bin/painel"' \
-            '}' > /tmp/build/PKGBUILD
-          chown -R builder:builder /tmp/build
-          cd /tmp/build
-          if command -v runuser >/dev/null 2>&1; then
-            runuser -u builder -- makepkg -f --noconfirm
-          else
-            su builder -s /bin/bash -c "cd /tmp/build && makepkg -f --noconfirm"
-          fi
+            -cf - . | tar -C "$ROOT/usr/share/painel" -xf -
+          cat > "$ROOT/usr/bin/painel" << 'SH'
+          #!/usr/bin/env bash
+          exec /usr/bin/python3 /usr/share/painel/painel.py "$@"
+          SH
+          chmod 0755 "$ROOT/usr/bin/painel"
+          chmod 0755 "$ROOT/usr/share/painel/run.sh" "$ROOT/usr/share/painel/painel.py" 2>/dev/null || true
+
+          SIZE=$(du -sb "$ROOT" | awk '{print $1}')
+          mkdir -p "$ROOT"
+          cat > /tmp/.PKGINFO << EOF
+          pkgname = painel
+          pkgver = ${VERSION}-1
+          pkgdesc = Painel - GTK system tools panel
+          url = https://github.com/FernandoGabrielSilva/Painel
+          builddate = $(date +%s)
+          size = ${SIZE}
+          arch = any
+          license = MIT
+          depend = python
+          depend = python-gobject
+          depend = gtk4
+          depend = libadwaita
+          EOF
+
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp /tmp/build/painel-*.pkg.tar.* "$GITHUB_WORKSPACE/dist/"
+          PKGNAME="painel-${VERSION}-1-any.pkg.tar.zst"
+          cd "$ROOT"
+          # .MTREE
+          if command -v bsdtar >/dev/null 2>&1; then
+            bsdtar -czf .MTREE --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' .PKGINFO usr
+            tar --zstd -cf "$GITHUB_WORKSPACE/dist/$PKGNAME" .MTREE .PKGINFO usr
+          else
+            tar --zstd -cf "$GITHUB_WORKSPACE/dist/$PKGNAME" .PKGINFO usr
+          fi
           cd "$GITHUB_WORKSPACE/dist"
-          for f in painel-*.pkg.tar.*; do sha256sum "$f" > "$f.sha256"; done
+          sha256sum "$PKGNAME" > "$PKGNAME.sha256"
+          ls -lah
       - uses: actions/upload-artifact@v4
         with:
           name: arch
