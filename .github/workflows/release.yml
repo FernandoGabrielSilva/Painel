@@ -4,51 +4,271 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex: v1.2.3)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    name: Create GitHub release
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - id: meta
+        shell: bash
+        run: |
+          set -eu
+          TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  source:
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.tag }}
           fetch-depth: 0
-
-      - name: Build release asset
+      - name: Build source archives
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -eu
           NAME="painel-${TAG}"
-          mkdir -p "dist/${NAME}"
+          mkdir -p dist/pkg
+          tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' \
+            -czf "dist/painel-${TAG}-source.tar.gz" --transform "s,^\.,${NAME}," .
+          zip -qr "dist/painel-${TAG}-source.zip" . -x '.git/*' '__pycache__/*' '*.pyc' '.ruff_cache/*' 'dist/*'
+          (cd dist && sha256sum "painel-${TAG}-source.tar.gz" "painel-${TAG}-source.zip" > "painel-${TAG}-source.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: dist/*
 
-          tar \
-            --exclude='.git' \
-            --exclude='__pycache__' \
-            --exclude='*.pyc' \
-            --exclude='.ruff_cache' \
-            --exclude='dist' \
-            -cf - . | tar -C "dist/${NAME}" -xf -
-
-          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
-          (cd dist && sha256sum "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256")
-
-      - name: Create release
+  deb:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - name: Build .deb
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -eu
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists, uploading assets if missing"
-            gh release upload "$TAG" "dist/painel-${TAG}.tar.gz" "dist/painel-${TAG}.tar.gz.sha256" --clobber
-            exit 0
-          fi
+          PKGROOT="pkg/painel_${VERSION}_all"
+          mkdir -p "$PKGROOT/DEBIAN" "$PKGROOT/usr/share/painel" "$PKGROOT/usr/bin"
+          tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' --exclude='pkg' \
+            -cf - . | tar -C "$PKGROOT/usr/share/painel" -xf -
+          cat > "$PKGROOT/usr/bin/painel" << 'SH'
+          #!/usr/bin/env bash
+          exec /usr/bin/python3 /usr/share/painel/painel.py "$@"
+          SH
+          chmod 0755 "$PKGROOT/usr/bin/painel"
+          chmod 0755 "$PKGROOT/usr/share/painel/run.sh" "$PKGROOT/usr/share/painel/painel.py" || true
+          cat > "$PKGROOT/DEBIAN/control" << EOF
+          Package: painel
+          Version: ${VERSION}
+          Section: utils
+          Priority: optional
+          Architecture: all
+          Maintainer: Fernando Gabriel Silva <noreply@github.com>
+          Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+          Description: Painel - GTK system tools panel
+           A GTK 4/libadwaita panel for Linux system actions with an integrated terminal.
+          EOF
+          mkdir -p dist
+          dpkg-deb --build --root-owner-group "$PKGROOT" "dist/painel_${VERSION}_all.deb"
+          (cd dist && sha256sum "painel_${VERSION}_all.deb" > "painel_${VERSION}_all.deb.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*
 
+  rpm:
+    needs: prepare
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install tools
+        run: |
+          dnf -y install rpm-build tar git findutils coreutils nodejs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - name: Build .rpm
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          SRC="painel-${VERSION}"
+          mkdir -p "/tmp/${SRC}"
+          tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' --exclude='rpmbuild' \
+            -cf - . | tar -C "/tmp/${SRC}" -xf -
+          tar -C /tmp -czf "rpmbuild/SOURCES/${SRC}.tar.gz" "${SRC}"
+          cat > rpmbuild/SPECS/painel.spec << 'SPEC'
+          Name:           painel
+          Version:        %{_version}
+          Release:        1%{?dist}
+          Summary:        Painel - GTK system tools panel
+          License:        MIT
+          BuildArch:      noarch
+          Source0:        %{name}-%{version}.tar.gz
+          Requires:       python3 python3-gobject gtk4 libadwaita
+
+          %description
+          A GTK 4/libadwaita panel for Linux system actions with an integrated terminal.
+
+          %prep
+          %setup -q
+
+          %install
+          mkdir -p %{buildroot}/usr/share/painel %{buildroot}/usr/bin
+          cp -a . %{buildroot}/usr/share/painel/
+          cat > %{buildroot}/usr/bin/painel << 'SH'
+          #!/usr/bin/env bash
+          exec /usr/bin/python3 /usr/share/painel/painel.py "$@"
+          SH
+          chmod 0755 %{buildroot}/usr/bin/painel
+
+          %files
+          /usr/bin/painel
+          /usr/share/painel
+
+          %changelog
+          * Wed Dec 16 2026 Fernando Gabriel Silva <noreply@github.com> - %{version}-1
+          - Automated release build
+          SPEC
+          rpmbuild --define "_topdir $(pwd)/rpmbuild" --define "_version ${VERSION}" -bb rpmbuild/SPECS/painel.spec
+          mkdir -p dist
+          find rpmbuild/RPMS -name '*.rpm' -exec cp {} dist/ \;
+          RPM_FILE=$(ls dist/*.rpm | head -n1)
+          BASE=$(basename "$RPM_FILE")
+          (cd dist && sha256sum "$BASE" > "$BASE.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: dist/*
+
+  arch:
+    needs: prepare
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git tar gzip nodejs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - name: Build Arch package
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -eu
+          useradd -m builder || true
+          mkdir -p /tmp/build
+          SRC="painel-${VERSION}"
+          mkdir -p "/tmp/${SRC}"
+          tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' --exclude='pkg' \
+            -cf - . | tar -C "/tmp/${SRC}" -xf -
+          tar -C /tmp -czf "/tmp/build/${SRC}.tar.gz" "${SRC}"
+          cat > /tmp/build/PKGBUILD << PKG
+          pkgname=painel
+          pkgver=${VERSION}
+          pkgrel=1
+          pkgdesc='Painel - GTK system tools panel'
+          arch=('any')
+          url='https://github.com/FernandoGabrielSilva/Painel'
+          license=('MIT')
+          depends=('python' 'python-gobject' 'gtk4' 'libadwaita')
+          source=("painel-\${pkgver}.tar.gz")
+          sha256sums=('SKIP')
+          package() {
+            cd "\${srcdir}/painel-\${pkgver}"
+            install -d "\${pkgdir}/usr/share/painel" "\${pkgdir}/usr/bin"
+            cp -a . "\${pkgdir}/usr/share/painel/"
+            cat > "\${pkgdir}/usr/bin/painel" << 'SH'
+          #!/usr/bin/env bash
+          exec /usr/bin/python3 /usr/share/painel/painel.py "\$@"
+          SH
+            chmod 755 "\${pkgdir}/usr/bin/painel"
+          }
+          PKG
+          chown -R builder:builder /tmp/build
+          cd /tmp/build
+          su builder -c "makepkg -f --noconfirm"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp /tmp/build/painel-*.pkg.tar.* "$GITHUB_WORKSPACE/dist/"
+          cd "$GITHUB_WORKSPACE/dist"
+          for f in painel-*.pkg.tar.*; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: dist/*
+
+  publish:
+    needs: [prepare, source, deb, rpm, arch]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Prepare distro-named assets
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        shell: bash
+        run: |
+          set -eu
+          cd dist
+          RPM=$(ls painel-*.noarch.rpm | head -n1)
+          cp "$RPM" "painel-${VERSION}-1.fedora.noarch.rpm"
+          cp "$RPM" "painel-${VERSION}-1.rocky-linux.noarch.rpm"
+          cp "$RPM" "painel-${VERSION}-1.opensuse.noarch.rpm"
+          cp "painel_${VERSION}_all.deb" "painel_${VERSION}_debian_all.deb"
+          cp "painel_${VERSION}_all.deb" "painel_${VERSION}_ubuntu_all.deb"
+          ARCHPKG=$(ls painel-*.pkg.tar.* | grep -v '.sha256' | head -n1)
+          cp "$ARCHPKG" "painel-${VERSION}-1-arch-any${ARCHPKG#*any}"
+          # generic linux tarball
+          cp "painel-${TAG}-source.tar.gz" "painel-${TAG}-linux-generic.tar.gz"
+          for f in painel-${VERSION}-1.fedora.noarch.rpm painel-${VERSION}-1.rocky-linux.noarch.rpm painel-${VERSION}-1.opensuse.noarch.rpm painel_${VERSION}_debian_all.deb painel_${VERSION}_ubuntu_all.deb "painel-${TAG}-linux-generic.tar.gz"; do
+            sha256sum "$f" > "$f.sha256"
+          done
+          # keep arch copy checksum
+          ARCHCOPY="painel-${VERSION}-1-arch-any${ARCHPKG#*any}"
+          sha256sum "$ARCHCOPY" > "$ARCHCOPY.sha256"
+          ls -lah
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        shell: bash
+        run: |
+          set -eu
           PREV_TAG="$(git tag --sort=-version:refname | grep -E '^v[0-9]+' | grep -v "^${TAG}$" | head -n 1 || true)"
           {
             echo "## Changes"
@@ -60,10 +280,17 @@ jobs:
             fi
             echo
             echo
-            echo "## Download"
+            echo "## Downloads por distribuição"
             echo
-            echo "- \`painel-${TAG}.tar.gz\` — pacote completo do projeto (inclui \`.github/workflows\`, código, scripts e docs)"
-            echo "- \`painel-${TAG}.tar.gz.sha256\` — checksum"
+            echo "- **Arch Linux**: \`painel-${TAG#v}-1-any.pkg.tar.zst\` (ou cópia \`*-arch-any*.pkg.tar.zst\`)"
+            echo "- **Debian**: \`painel_${TAG#v}_debian_all.deb\`"
+            echo "- **Ubuntu**: \`painel_${TAG#v}_ubuntu_all.deb\`"
+            echo "- **Fedora**: \`painel-${TAG#v}-1.fedora.noarch.rpm\`"
+            echo "- **Rocky Linux / RHEL**: \`painel-${TAG#v}-1.rocky-linux.noarch.rpm\`"
+            echo "- **openSUSE**: \`painel-${TAG#v}-1.opensuse.noarch.rpm\`"
+            echo "- **Alpine / genérico (qualquer distro Linux)**: \`painel-${TAG}-linux-generic.tar.gz\`"
+            echo "- **Código-fonte completo**: \`painel-${TAG}-source.tar.gz\` / \`painel-${TAG}-source.zip\`"
+            echo "- **Checksums**: arquivos \`.sha256\`"
           } > /tmp/release-notes.md
 
           PRERELEASE="false"
@@ -71,9 +298,9 @@ jobs:
             PRERELEASE="true"
           fi
 
-          gh release create "$TAG" \
-            --title "$TAG" \
-            --notes-file /tmp/release-notes.md \
-            --prerelease="$PRERELEASE" \
-            "dist/painel-${TAG}.tar.gz" \
-            "dist/painel-${TAG}.tar.gz.sha256"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md --prerelease="$PRERELEASE"
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md --prerelease="$PRERELEASE" dist/*
+          fi
