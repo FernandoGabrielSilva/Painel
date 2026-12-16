@@ -50,8 +50,12 @@ jobs:
             dnf -y config-manager --set-enabled crb || true
             dnf -y config-manager --set-enabled powertools || true
             dnf -y makecache || true
-            dnf -y install --allowerasing git python3 python3-pip ca-certificates tar gzip xz findutils curl-minimal || \
-              dnf -y install --allowerasing git python3 python3-pip ca-certificates tar gzip xz findutils curl
+            dnf -y install git python3 python3-pip ca-certificates tar gzip xz findutils || true
+            if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+              dnf -y install curl-minimal || dnf -y install curl || true
+            fi
+            # ensure required tools are present
+            dnf -y install git python3 ca-certificates tar gzip xz findutils || true
           elif command -v zypper >/dev/null 2>&1; then
             zypper --non-interactive refresh
             zypper --non-interactive install --no-recommends git python3 python3-pip ca-certificates tar gzip xz curl
@@ -98,7 +102,13 @@ jobs:
             esac
             base="https://github.com/koalaman/shellcheck/releases/download/v0.10.0"
             file="shellcheck-v0.10.0.linux.${sc_arch}.tar.xz"
-            curl -fsSL "${base}/${file}" -o "/tmp/${file}"
+            if command -v curl >/dev/null 2>&1; then
+              curl -fsSL "${base}/${file}" -o "/tmp/${file}"
+            elif command -v wget >/dev/null 2>&1; then
+              wget -q -O "/tmp/${file}" "${base}/${file}"
+            else
+              python3 -c "import urllib.request; urllib.request.urlretrieve('${base}/${file}', '/tmp/${file}')"
+            fi
             tar -xf "/tmp/${file}" -C /tmp
             cp "/tmp/shellcheck-v0.10.0/shellcheck" /usr/local/bin/shellcheck
             chmod +x /usr/local/bin/shellcheck
@@ -134,6 +144,19 @@ jobs:
           if python3 -m pip install --help 2>&1 | grep -q -- '--break-system-packages'; then
             PIP_BREAK="--break-system-packages"
           fi
+          # ensure pip exists (some minimal images)
+          if ! python3 -m pip --version >/dev/null 2>&1; then
+            if command -v dnf >/dev/null 2>&1; then
+              dnf -y install python3-pip || true
+            elif command -v apt-get >/dev/null 2>&1; then
+              apt-get update && apt-get install -y --no-install-recommends python3-pip || true
+            elif command -v zypper >/dev/null 2>&1; then
+              zypper --non-interactive install --no-recommends python3-pip || true
+            elif command -v apk >/dev/null 2>&1; then
+              apk add --no-cache py3-pip || true
+            fi
+          fi
+          python3 -m pip --version
           # shellcheck disable=SC2086
           python3 -m pip install $PIP_BREAK --upgrade pip || true
           # shellcheck disable=SC2086
