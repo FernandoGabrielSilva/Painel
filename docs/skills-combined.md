@@ -4,8 +4,8 @@ Fluxo: `ui-styling` → `ui-ux-pro-max` → `ui-visual-composition`.
 
 Aplicado neste projeto:
 
-- **ui-styling**: sidebar `Adw.NavigationSplitView`, cards `Gtk.Button.panel-action-card` com estados hover/active/disabled, pill `ADMIN`, loading/vazio/erro/sucesso, terminal acessível e contraste validado no tema escuro.
-- **ui-ux-pro-max**: feedback imediato ao clicar (spinner + CTA “Executando…”, status e pill), rolagem suave da sidebar até a seção, toasts ao concluir, cores ANSI no terminal para dar significado à saída; nada de animação decorativa.
-- **ui-visual-composition**: tokens centralizados em `app/theme.css` (`--duration-fast`, `--duration-base`, `--ease-out`, `--panel-gap`, `--panel-radius`) e paleta única (violeta `#a99cff`, verde `#6ee7b7`, superfícies escuras); hierarquia: sidebar → hero → ações → terminal → status.
+- **ui-styling**: `Adw.NavigationSplitView`, `Gtk.Stack` com três páginas, cards `panel-action-card` em `Gtk.FlowBox` responsivo, badges `ADMIN`, estados loading/vazio/erro/sucesso, terminal acessível e contraste vindo do tema do sistema.
+- **ui-ux-pro-max**: feedback imediato ao executar (spinner, status, pill e abertura automática do terminal), transição slide de 220ms entre páginas, hover de 150ms, toasts e saída ANSI com significado semântico; sem animações decorativas.
+- **ui-visual-composition**: tokens em `app/theme.css` (`--duration-fast`, `--duration-base`, `--ease-out`, `--panel-gap`, `--panel-radius`) e paleta inteiramente dinâmica via `@panel_*` definidos por `app/theme.py` a partir de Noctalia/GTK/Adwaita; hierarquia: sidebar → hero → ações → terminal → status.
 
 Padrões visuais novos devem entrar em `docs/design-system.md` antes de serem espalhados pela interface.

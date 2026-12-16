@@ -6,28 +6,85 @@ on:
 
 jobs:
   check:
+    name: check (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: arch
+            image: archlinux:latest
+          - name: debian
+            image: debian:stable
+          - name: ubuntu
+            image: ubuntu:latest
+          - name: fedora
+            image: fedora:latest
+          - name: opensuse
+            image: opensuse/tumbleweed
+          - name: alpine
+            image: alpine:latest
+          - name: rocky-linux
+            image: rockylinux:9
+
+    container:
+      image: ${{ matrix.image }}
+
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-
-      - name: Install tools
+      - name: Install base packages
+        shell: sh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y shellcheck
-          python -m pip install --upgrade pip
-          python -m pip install ruff
+          set -eu
+          if command -v pacman >/dev/null 2>&1; then
+            pacman -Syu --noconfirm git python python-pip shellcheck ca-certificates
+          elif command -v apt-get >/dev/null 2>&1; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y git python3 python3-pip shellcheck ca-certificates
+          elif command -v dnf >/dev/null 2>&1; then
+            dnf -y install epel-release 2>/dev/null || true
+            dnf -y install git python3 python3-pip ShellCheck ca-certificates
+          elif command -v zypper >/dev/null 2>&1; then
+            zypper --non-interactive refresh
+            zypper --non-interactive install git python3 python3-pip ShellCheck ca-certificates tar gzip
+          elif command -v apk >/dev/null 2>&1; then
+            apk add --no-cache git python3 py3-pip shellcheck ca-certificates bash
+          else
+            echo "Gerenciador de pacotes não suportado" >&2
+            exit 1
+          fi
+          # Garante comando python3 onde apenas python está disponível.
+          if ! command -v python3 >/dev/null 2>&1 && command -v python >/dev/null 2>&1; then
+            ln -sf "$(command -v python)" /usr/local/bin/python3
+          fi
+
+      - name: Checkout
+        shell: sh
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git init .
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO}.git"
+          git fetch --depth 1 origin "${REF}"
+          git checkout FETCH_HEAD
+
+      - name: Install Python tools
+        shell: sh
+        run: |
+          set -eu
+          python3 -m pip install --upgrade pip --break-system-packages 2>/dev/null || python3 -m pip install --upgrade pip || true
+          python3 -m pip install ruff --break-system-packages 2>/dev/null || python3 -m pip install ruff
 
       - name: ShellCheck (scripts)
+        shell: sh
         run: shellcheck -S warning app/scripts/*.sh scripts/*.sh run.sh
 
       - name: Python syntax
-        run: python -m compileall app painel.py
+        shell: sh
+        run: python3 -m compileall app painel.py
 
       - name: Ruff
-        run: ruff check app painel.py
+        shell: sh
+        run: python3 -m ruff check app painel.py

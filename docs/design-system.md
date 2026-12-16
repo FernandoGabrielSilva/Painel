@@ -1,53 +1,51 @@
-# Design System — Painel
+# Design System — Painel System Tools
 
-## Referências visuais
+## Princípio central
 
-- **Ptyxis** (terminal GTK4/libadwaita): chrome de terminal com três pontos, botões de ação, paleta escura.
-- **Loupe / Biblioteca** (apps GTK4 modernos): hero com gradiente suave, cartões, hierarquia tipográfica limpa.
-- **GNOME HIG / Adwaita**: componentes nativos, foco visível, navegação por teclado.
+**Nenhuma cor de destaque é fixa.** Toda cor de interface vem do tema ativo do sistema: Noctalia → GTK → Adwaita → fallback. O app nunca força esquema claro/escuro (`Adw.StyleManager` segue o sistema).
 
-O app **força o tema escuro** via `Adw.StyleManager.set_color_scheme(FORCE_DARK)` para manter a identidade visual consistente.
+## Pipeline de cores (`app/theme.py`)
 
-## Paleta (`app/theme.css`)
+1. `SystemColors.detect()` (prioridade):
+   - `~/.config/gtk-4.0/noctalia.css` (gerado pelo Noctalia, inclusive paletas derivadas do wallpaper) — fonte primária.
+   - `~/.config/noctalia/colors.json` / `~/.cache/noctalia/colors.json`.
+   - paletas `custom` / `community` indicadas em `~/.config/noctalia/config.toml` e `~/.local/state/noctalia/settings.toml`.
+   - `Adw.StyleManager.accent-color-rgba` (Adwaita/GTK) como fallback.
+2. `ThemeManager` publica tokens via `@define-color panel_*`:
+   - `panel_accent`, `panel_on_accent`, `panel_error`, `panel_warning`, `panel_success` — resolvidos do Noctalia/Adwaita.
+   - `panel_bg`, `panel_surface`, `panel_surface_alt`, `panel_fg`, `panel_view_bg`, `panel_view_fg`, `panel_selected`, `panel_selected_fg` — aliases das cores nomeadas do GTK (acompanham Noctalia/GNOME/KDE e claro/escuro).
+   - `fg`/`view_fg` também vão para o Python para as tags ANSI do terminal.
+3. Atualização ao vivo (sem reiniciar): sinais `notify::dark`, `notify::accent-color-rgba`, `notify::color-scheme` do `Adw.StyleManager` + `Gio.FileMonitor` nos diretórios do Noctalia/GTK, filtrado por arquivos relevantes e com debounce de 200ms (cobre reescrita atômica).
 
-| Função | Cor |
+## Tokens (`app/theme.css`)
+
+| Token | Valor |
 |---|---|
-| Fundo da janela | `#0a0e15` |
-| Superfície de cards | `#121824` |
-| Borda | `#232c3c` |
-| Acento / ícones | `#a99cff` (violeta) |
-| Sucesso / online | `#6ee7b7` (verde) |
-| Erro | `#ff7a7a` |
-| Terminal | `#080b11` / header `#111722` |
+| `--panel-gap` | `20px` |
+| `--panel-radius` | `16px` |
+| `--panel-radius-sm` | `10px` |
+| `--duration-fast` | `150ms` |
+| `--duration-base` | `220ms` |
+| `--ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` |
 
-## Tokens
+Cores: apenas `@panel_*` / `alpha(@panel_*, …)`.
 
-| Token | Valor | Uso |
-|---|---|---|
-| `--panel-gap` | `22px` | espaçamento entre blocos |
-| `--panel-radius` | `16px` | cantos dos cards |
-| `--duration-fast` | `150ms` | hover/foco |
-| `--duration-base` | `220ms` | transições de estado |
-| `--ease-out` | `cubic-bezier(0.4, 0, 0.2, 1)` | curva única |
+## Layout e componentes
 
-## Componentes
-
-- **HeaderBar**: `Adw.HeaderBar` com título e `Gtk.MenuButton` “Sobre”.
-- **Sidebar**: `Adw.NavigationSplitView` (210–260px) com `Adw.NavigationPage`; marca, botões de navegação (`panel-nav` / `panel-nav-active`) e cartão `ONLINE`.
-- **Hero**: `Gtk.Box` com `background-image: linear-gradient(...)`, eyebrow, título 29px/800, descrição e chips.
-- **Ações**: `Gtk.Button.panel-action-card` com tile de ícone, título, descrição, pill `ADMIN` e CTA `Executar →`. Hover/active/disabled têm tratamento próprio.
-- **Terminal**: card escuro com header de três pontos, botões flat (parar/copiar/limpar), `Gtk.TextView` monoespaçado com tags ANSI e linha `$` + `Gtk.Entry` + “Enviar”. Backend: PTY real (`pty.openpty()`).
-- **Status**: `Gtk.Label` com `.panel-status-ok` / `.panel-status-error` + pill `.panel-mode`.
+- **Sidebar** (`Adw.NavigationSplitView`, 200–250px): marca `PAINEL / SYSTEM TOOLS`, navegação com ícone + rótulo + chevron discreto, item ativo em `@panel_accent`, hover suave, cartão de status com origem/modo do tema.
+- **Páginas** (`Gtk.Stack`): Visão geral, Ações, Terminal; transição slide 220ms.
+- **Visão geral**: hero compacto (eyebrow, título forte, descrição, chips, meta de tema) + indicadores discretos + acesso rápido às 2 ferramentas. Linguagem de “ferramenta de sistema”, não dashboard genérico.
+- **Cards de ação** (`Gtk.FlowBox`, 1–2 colunas): ícone em tile accent, título, meta, descrição, badge `ADMIN` (warning), status por ação (pronta/executando/sucesso/erro), spinner e CTA. Hover/borda accent, estado disabled durante execução.
+- **Terminal**: superfície `@panel_view_bg`/`@panel_view_fg`, header com dots e controles (minimizar/parar/copiar/limpar), fonte monoespaçada, prompt `$` em accent, entrada com foco accent, rolagem automática, ANSI mapeado para cores do tema (erro/aviso/sucesso/accent). Entrada real via PTY (sudo/senhas preservados).
+- **Status bar**: ícone + mensagem + pill de modo (`ocioso`, `executando`, `sucesso`, `erro N`) com cores semânticas do tema.
 
 ## Estados
 
-- **Loading**: spinner no card, cards desabilitados, entrada do terminal habilitada, pill `executando`.
-- **Sucesso**: status verde, pill `sucesso`, toast.
-- **Erro**: status vermelho com código, pill `erro N`, toast; detalhes no terminal.
+- **Loading**: ação ativa com spinner/CTA “Executando…”, demais desabilitadas, pill/status em execução, terminal aberto.
+- **Sucesso/erro**: status por card + status bar + toast; saída preservada no terminal.
 - **Vazio**: mensagem inicial no terminal.
-- **Navegação**: clique na sidebar rola o `Gtk.ScrolledWindow` até a seção e marca o item ativo.
-- **Foco/teclado**: Enter envia para o PTY; Tab navega; foco visível nativo do GTK.
+- **Tema**: troca de accent/modo reflete em até ~200ms sem reiniciar.
 
-## Movimento
+## Acessibilidade e movimento
 
-Transições curtas de cor de fundo/borda nos cards (`--duration-fast`, `--ease-out`) e animações nativas do libadwaita, que respeitam `prefers-reduced-motion`. Sem animações decorativas.
+`:focus-visible` em accent; contraste herdado do tema (inclui `on_accent`); navegação por teclado; `@media (prefers-reduced-motion: reduce)` desativa transições.

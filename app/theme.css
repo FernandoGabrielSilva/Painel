@@ -1,259 +1,497 @@
 /*
- * Painel — linguagem visual escura (padrão do app).
- * Referências: Ptyxis (terminal/chrome), Loupe e GNOME HIG (hero e cartões).
- * Tokens centralizados; cores em hex com alpha para não depender do tema do sistema.
+ * Painel — tema 100% dinâmico.
+ * Cores vêm de @panel_* (app/theme.py) + cores nomeadas GTK/Adwaita.
+ * Sem cor de destaque fixa: acompanha Noctalia/GTK/claro-escuro.
  */
 
 :root {
-  --panel-gap: 22px;
-  --panel-radius: 16px;
-  --panel-accent: #a99cff;
-  --panel-surface: #121824;
-  --panel-border: #232c3c;
-  --duration-fast: 150ms;
+  --panel-gap: 20px;
+  --panel-radius: 14px;
+  --panel-radius-sm: 10px;
+  --duration-fast: 140ms;
   --duration-base: 220ms;
-  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 window {
-  background-color: #0a0e15;
-  color: #e8ecf5;
+  background-color: @panel_bg;
+  color: @panel_fg;
 }
 
 /* ---- Sidebar ---------------------------------------------------------- */
 
+.panel-sidebar {
+  background-color: alpha(@panel_fg, 0.015);
+}
+
 .panel-brand {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: 0.14em;
-  color: #f2f4fb;
+  letter-spacing: 0.10em;
+  color: @panel_fg;
 }
 
 .panel-brand-sub {
-  color: #8b96ad;
+  color: alpha(@panel_fg, 0.46);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.16em;
 }
 
 .panel-logo {
-  background-color: #7c6cf52e;
-  color: #a99cff;
-  border-radius: 14px;
-  padding: 10px;
+  background-color: alpha(@panel_accent, 0.12);
+  color: @panel_accent;
+  border: 1px solid alpha(@panel_accent, 0.14);
+  border-radius: 12px;
+  padding: 9px;
+  min-width: 40px;
+  min-height: 40px;
 }
 
 .panel-side-label {
-  color: #5f6b82;
+  color: alpha(@panel_fg, 0.40);
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
 }
 
 .panel-nav {
   background-color: transparent;
   border: 1px solid transparent;
   border-radius: 10px;
-  color: #a8b2c7;
-  font-weight: 600;
+  color: alpha(@panel_fg, 0.72);
+  font-weight: 500;
+  padding: 0;
+  min-height: 38px;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out);
 }
 
 .panel-nav:hover {
-  background-color: #192131;
+  background-color: alpha(@panel_fg, 0.055);
+  color: @panel_fg;
+}
+
+.panel-nav:active {
+  background-color: alpha(@panel_accent, 0.10);
 }
 
 .panel-nav-active {
-  background-color: #7c6cf526;
-  border-color: #7c6cf554;
-  color: #cbc2ff;
+  background-color: alpha(@panel_accent, 0.11);
+  border-color: alpha(@panel_accent, 0.16);
+  color: @panel_accent;
+  font-weight: 600;
 }
 
-.panel-online {
-  color: #6ee7b7;
-  background-color: #34d39924;
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 10px;
-  font-weight: 800;
+.panel-nav-icon {
+  color: inherit;
+  opacity: 0.92;
+}
+
+.panel-nav-chevron {
+  opacity: 0;
+  color: alpha(@panel_accent, 0.70);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.panel-nav-active .panel-nav-chevron {
+  opacity: 0.85;
 }
 
 .panel-side-card {
-  background-color: #121824;
-  border: 1px solid #232c3c;
-  border-radius: 14px;
+  background-color: alpha(@panel_fg, 0.025);
+  border: 1px solid alpha(@panel_fg, 0.07);
+  border-radius: 12px;
+}
+
+.panel-online-dot {
+  background-color: @panel_success;
+  border-radius: 999px;
+  min-width: 7px;
+  min-height: 7px;
+  margin-top: 4px;
+  opacity: 0.9;
+}
+
+.panel-online-label {
+  color: alpha(@panel_fg, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.panel-theme-meta {
+  color: alpha(@panel_fg, 0.44);
+  font-size: 11px;
 }
 
 /* ---- Hero ------------------------------------------------------------- */
 
 .panel-hero {
-  background-image: linear-gradient(135deg, #7c6cf54d, #35d6c00f);
-  border: 1px solid #7c6cf561;
-  border-radius: 20px;
+  background-color: alpha(@panel_accent, 0.055);
+  border: 1px solid alpha(@panel_accent, 0.14);
+  border-radius: 18px;
 }
 
 .panel-eyebrow {
-  color: #a99cff;
+  color: @panel_accent;
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
 }
 
 .panel-hero-title {
-  font-size: 29px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #f6f7fc;
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  color: @panel_fg;
 }
 
 .panel-hero-desc {
-  color: #aab4c8;
+  color: alpha(@panel_fg, 0.64);
   font-size: 13px;
+  line-height: 1.45;
+}
+
+.panel-hero-meta {
+  color: alpha(@panel_fg, 0.50);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.panel-hero-icon-wrap {
+  background-color: alpha(@panel_accent, 0.10);
+  border: 1px solid alpha(@panel_accent, 0.12);
+  border-radius: 16px;
+  min-width: 76px;
+  min-height: 76px;
 }
 
 .panel-hero-art {
-  color: #7c6cf573;
+  color: alpha(@panel_accent, 0.82);
 }
 
 .panel-chip {
-  color: #cbc2ff;
-  background-color: #7c6cf52e;
+  color: @panel_accent;
+  background-color: alpha(@panel_accent, 0.10);
+  border: 1px solid alpha(@panel_accent, 0.14);
   border-radius: 999px;
-  padding: 5px 12px;
+  padding: 4px 10px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.panel-chip-alt {
-  color: #8ff0e0;
-  background-color: #35d6c024;
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-/* ---- Seções e cards de ação ------------------------------------------- */
+/* ---- Seções ----------------------------------------------------------- */
 
 .panel-section-title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
-  color: #f0f3fa;
+  color: @panel_fg;
 }
 
 .panel-section-desc {
-  color: #8590a6;
-  font-size: 12.5px;
+  color: alpha(@panel_fg, 0.54);
+  font-size: 12px;
+}
+
+/* ---- Stats ------------------------------------------------------------ */
+
+.panel-stat {
+  background-color: @panel_surface;
+  border: 1px solid alpha(@panel_fg, 0.08);
+  border-radius: 14px;
+  padding: 0 14px 0 12px;
+  min-height: 72px;
+}
+
+.panel-stat-icon {
+  background-color: alpha(@panel_accent, 0.10);
+  color: @panel_accent;
+  border-radius: 10px;
+  min-width: 38px;
+  min-height: 38px;
+}
+
+.panel-stat-icon image {
+  color: @panel_accent;
+}
+
+.panel-stat-value {
+  font-size: 18px;
+  font-weight: 800;
+  color: @panel_fg;
+}
+
+.panel-stat-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: alpha(@panel_fg, 0.86);
+  margin-bottom: 2px;
+}
+
+.panel-stat-label {
+  color: alpha(@panel_fg, 0.48);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* ---- Action rows / cards --------------------------------------------- */
+
+.panel-quick {
+  background-color: @panel_surface;
+  border: 1px solid alpha(@panel_fg, 0.08);
+  border-radius: 14px;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out);
+}
+
+.panel-quick:hover {
+  background-color: @panel_surface_alt;
+  border-color: alpha(@panel_accent, 0.22);
 }
 
 .panel-action-card {
-  background-color: #121824;
-  border: 1px solid #232c3c;
-  border-radius: 16px;
-  color: #f2f4fb;
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-              border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  background-color: @panel_surface;
+  border: 1px solid alpha(@panel_fg, 0.08);
+  border-radius: var(--panel-radius);
+  color: @panel_fg;
+  padding: 0;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .panel-action-card:hover {
-  background-color: #192131;
-  border-color: #7c6cf5a6;
+  background-color: @panel_surface_alt;
+  border-color: alpha(@panel_accent, 0.30);
 }
 
 .panel-action-card:active {
-  background-color: #202a3d;
+  background-color: alpha(@panel_accent, 0.07);
 }
 
 .panel-action-card:disabled {
-  opacity: 0.55;
+  opacity: 0.72;
 }
 
 .panel-card-icon {
-  background-color: #7c6cf529;
-  color: #a99cff;
+  background-color: alpha(@panel_accent, 0.10);
+  color: @panel_accent;
+  border: 1px solid alpha(@panel_accent, 0.08);
   border-radius: 12px;
-  padding: 10px;
+  min-width: 46px;
+  min-height: 46px;
+}
+
+.panel-card-icon image {
+  color: @panel_accent;
 }
 
 .panel-card-title {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #f2f4fb;
+  font-size: 14px;
+  font-weight: 650;
+  color: @panel_fg;
 }
 
 .panel-card-desc {
-  color: #98a3b9;
+  color: alpha(@panel_fg, 0.58);
   font-size: 12px;
+  line-height: 1.45;
+}
+
+.panel-card-meta {
+  color: alpha(@panel_fg, 0.44);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .panel-cta {
-  color: #a99cff;
+  color: @panel_accent;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 650;
 }
 
 .panel-pill {
-  color: #a99cff;
-  background-color: #7c6cf529;
+  color: @panel_warning;
+  background-color: alpha(@panel_warning, 0.10);
+  border: 1px solid alpha(@panel_warning, 0.16);
   border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 10px;
+  padding: 3px 8px;
+  font-size: 9px;
   font-weight: 800;
+  letter-spacing: 0.04em;
 }
 
-.panel-mode {
-  color: #8ff0e0;
-  background-color: #35d6c01f;
-  border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 10px;
-  font-weight: 800;
+.panel-run-btn {
+  background-color: alpha(@panel_accent, 0.12);
+  color: @panel_accent;
+  border: 1px solid alpha(@panel_accent, 0.18);
+  border-radius: 8px;
+  padding: 4px 14px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 650;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out);
 }
 
-/* ---- Terminal embutido ------------------------------------------------ */
+.panel-run-btn:hover {
+  background-color: alpha(@panel_accent, 0.18);
+  border-color: alpha(@panel_accent, 0.30);
+}
+
+.panel-run-btn:active {
+  background-color: alpha(@panel_accent, 0.24);
+}
+
+.panel-run-btn:disabled {
+  opacity: 0.55;
+}
+
+.panel-status-line {
+  color: alpha(@panel_fg, 0.46);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.panel-status-line-running { color: @panel_accent; }
+.panel-status-line-ok { color: @panel_success; }
+.panel-status-line-error { color: @panel_error; }
+
+/* ---- Terminal --------------------------------------------------------- */
 
 .panel-terminal {
-  background-color: #080b11;
-  border: 1px solid #20293a;
-  border-radius: 16px;
+  background-color: @panel_view_bg;
+  border: 1px solid alpha(@panel_fg, 0.10);
+  border-radius: var(--panel-radius);
 }
 
 .panel-terminal-header {
-  background-color: #111722;
-  border-bottom: 1px solid #20293a;
+  background-color: alpha(@panel_fg, 0.025);
+  border-bottom: 1px solid alpha(@panel_fg, 0.08);
 }
 
 .panel-terminal-title {
-  color: #8490a6;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  color: alpha(@panel_fg, 0.58);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.term-dot-red { background-color: #ff5f57; border-radius: 999px; min-width: 10px; min-height: 10px; }
-.term-dot-yellow { background-color: #febc2e; border-radius: 999px; min-width: 10px; min-height: 10px; }
-.term-dot-green { background-color: #28c840; border-radius: 999px; min-width: 10px; min-height: 10px; }
+.panel-term-dot {
+  border-radius: 999px;
+  min-width: 10px;
+  min-height: 10px;
+}
+.panel-term-dot-close { background-color: @panel_error; opacity: 0.85; }
+.panel-term-dot-min { background-color: @panel_warning; opacity: 0.85; }
+.panel-term-dot-max { background-color: @panel_success; opacity: 0.85; }
 
 .panel-terminal-view {
-  background-color: #080b11;
-  color: #dfe6f2;
-  font-family: Monospace, "JetBrains Mono", "Fira Code", "Cascadia Code";
+  background-color: @panel_view_bg;
+  color: @panel_view_fg;
+  font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", "Fira Code", "Cascadia Mono", monospace;
   font-size: 12.5px;
 }
 
+.panel-terminal-view text {
+  background-color: @panel_view_bg;
+  color: @panel_view_fg;
+}
+
 .panel-terminal-input {
-  background-color: #111722;
-  border-top: 1px solid #20293a;
+  background-color: alpha(@panel_fg, 0.025);
+  border-top: 1px solid alpha(@panel_fg, 0.08);
 }
 
 .panel-prompt {
-  color: #6ee7b7;
-  font-family: Monospace, "JetBrains Mono", monospace;
+  color: @panel_accent;
+  font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", "Fira Code", monospace;
   font-weight: 800;
   font-size: 14px;
 }
 
-/* ---- Status e estados ------------------------------------------------- */
+.panel-entry {
+  background-color: alpha(@panel_fg, 0.035);
+  border: 1px solid alpha(@panel_fg, 0.10);
+  border-radius: 10px;
+  padding: 6px 10px;
+  color: @panel_fg;
+  caret-color: @panel_accent;
+  min-height: 34px;
+}
 
-.panel-status-ok { color: #6ee7b7; }
-.panel-status-error { color: #ff7a7a; }
+.panel-entry:focus {
+  border-color: alpha(@panel_accent, 0.50);
+  box-shadow: 0 0 0 2px alpha(@panel_accent, 0.10);
+}
+
+/* ---- Status / misc ---------------------------------------------------- */
+
+.panel-statusbar {
+  background-color: alpha(@panel_fg, 0.015);
+  border-top: 1px solid alpha(@panel_fg, 0.06);
+}
+
+.panel-status-ok { color: @panel_success; }
+.panel-status-error { color: @panel_error; }
+.panel-status-running { color: @panel_accent; }
+
 .panel-about-title { font-size: 15px; font-weight: 700; }
+.panel-muted { color: alpha(@panel_fg, 0.56); }
+
+.panel-mode {
+  color: alpha(@panel_fg, 0.72);
+  background-color: alpha(@panel_fg, 0.06);
+  border: 1px solid alpha(@panel_fg, 0.08);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.panel-mode-ok {
+  color: @panel_success;
+  background-color: alpha(@panel_success, 0.10);
+  border-color: alpha(@panel_success, 0.16);
+}
+
+.panel-mode-error {
+  color: @panel_error;
+  background-color: alpha(@panel_error, 0.10);
+  border-color: alpha(@panel_error, 0.16);
+}
+
+/* ---- Foco e movimento reduzido ---------------------------------------- */
+
+.panel-nav:focus-visible,
+.panel-action-card:focus-visible,
+.panel-quick:focus-visible,
+.panel-run-btn:focus-visible,
+button:focus-visible,
+entry:focus-visible {
+  outline: 2px solid alpha(@panel_accent, 0.80);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-nav,
+  .panel-action-card,
+  .panel-quick,
+  .panel-run-btn,
+  .panel-nav-chevron {
+    transition: none;
+  }
+}
+
+/* ---- Settings --------------------------------------------------------- */
+
+.panel-settings-card {
+  background-color: @panel_surface;
+  border: 1px solid alpha(@panel_fg, 0.08);
+  border-radius: var(--panel-radius);
+}
+
+.panel-settings-card:hover {
+  border-color: alpha(@panel_fg, 0.12);
+}
