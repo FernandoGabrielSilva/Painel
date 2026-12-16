@@ -195,8 +195,7 @@ jobs:
           chmod 0755 "$ROOT/usr/share/painel/run.sh" "$ROOT/usr/share/painel/painel.py" 2>/dev/null || true
 
           SIZE=$(du -sb "$ROOT" | awk '{print $1}')
-          mkdir -p "$ROOT"
-          cat > /tmp/.PKGINFO << EOF
+          cat > "$ROOT/.PKGINFO" << EOF
           pkgname = painel
           pkgver = ${VERSION}-1
           pkgdesc = Painel - GTK system tools panel
@@ -214,12 +213,14 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dist"
           PKGNAME="painel-${VERSION}-1-any.pkg.tar.zst"
           cd "$ROOT"
-          # .MTREE
+          # Try to include .MTREE when bsdtar is available; otherwise package without it.
           if command -v bsdtar >/dev/null 2>&1; then
-            bsdtar -czf .MTREE --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link' .PKGINFO usr
-            tar --zstd -cf "$GITHUB_WORKSPACE/dist/$PKGNAME" .MTREE .PKGINFO usr
+            bsdtar -czf .MTREE --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,sha256,link' .PKGINFO usr || true
+          fi
+          if [ -f .MTREE ]; then
+            tar -cf - .MTREE .PKGINFO usr | zstd -c -T0 -19 -o "$GITHUB_WORKSPACE/dist/$PKGNAME"
           else
-            tar --zstd -cf "$GITHUB_WORKSPACE/dist/$PKGNAME" .PKGINFO usr
+            tar -cf - .PKGINFO usr | zstd -c -T0 -19 -o "$GITHUB_WORKSPACE/dist/$PKGNAME"
           fi
           cd "$GITHUB_WORKSPACE/dist"
           sha256sum "$PKGNAME" > "$PKGNAME.sha256"
