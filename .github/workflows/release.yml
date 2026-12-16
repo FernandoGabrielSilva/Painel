@@ -191,30 +191,28 @@ jobs:
           tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' --exclude='pkg' \
             -cf - . | tar -C "/tmp/${SRC}" -xf -
           tar -C /tmp -czf "/tmp/build/${SRC}.tar.gz" "${SRC}"
-          cat > /tmp/build/PKGBUILD <<PKG
-          pkgname=painel
-          pkgver=${VERSION}
-          pkgrel=1
-          pkgdesc='Painel - GTK system tools panel'
-          arch=('any')
-          url='https://github.com/FernandoGabrielSilva/Painel'
-          license=('MIT')
-          depends=('python' 'python-gobject' 'gtk4' 'libadwaita')
-          source=("painel-\${pkgver}.tar.gz")
-          sha256sums=('SKIP')
-          package() {
-            cd "\${srcdir}/painel-\${pkgver}"
-            install -d "\${pkgdir}/usr/share/painel" "\${pkgdir}/usr/bin"
-            cp -a . "\${pkgdir}/usr/share/painel/"
-            cat > "\${pkgdir}/usr/bin/painel" <<'SH'
-          #!/usr/bin/env bash
-          exec /usr/bin/python3 /usr/share/painel/painel.py "\$@"
-          SH
-            chmod 755 "\${pkgdir}/usr/bin/painel"
-          }
-          PKG
-          # fix indentation introduced by YAML block
-          sed -i 's/^          //' /tmp/build/PKGBUILD
+          printf '%s\n' \
+            "pkgname=painel" \
+            "pkgver=${VERSION}" \
+            "pkgrel=1" \
+            "pkgdesc='Painel - GTK system tools panel'" \
+            "arch=('any')" \
+            "url='https://github.com/FernandoGabrielSilva/Painel'" \
+            "license=('MIT')" \
+            "depends=('python' 'python-gobject' 'gtk4' 'libadwaita')" \
+            'source=("painel-${pkgver}.tar.gz")' \
+            "sha256sums=('SKIP')" \
+            '' \
+            'package() {' \
+            '  cd "${srcdir}/painel-${pkgver}"' \
+            '  install -d "${pkgdir}/usr/share/painel" "${pkgdir}/usr/bin"' \
+            '  cp -a . "${pkgdir}/usr/share/painel/"' \
+            '  cat > "${pkgdir}/usr/bin/painel" <<'\''SH'\''' \
+            '#!/usr/bin/env bash' \
+            'exec /usr/bin/python3 /usr/share/painel/painel.py "$@"' \
+            'SH' \
+            '  chmod 755 "${pkgdir}/usr/bin/painel"' \
+            '}' > /tmp/build/PKGBUILD
           chown -R builder:builder /tmp/build
           su builder -c "cd /tmp/build && makepkg -f --noconfirm"
           mkdir -p "$GITHUB_WORKSPACE/dist"
