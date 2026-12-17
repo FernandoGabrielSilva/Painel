@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tarfile
@@ -86,12 +87,31 @@ def _dirty(root: Path) -> bool:
     return proc.returncode == 0 and bool(proc.stdout.strip())
 
 
+def _backup_stamp() -> str:
+    return datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def cleanup_old_backups(keep: Path | None = None) -> None:
+    dest = backups_dir()
+    if not dest.exists():
+        return
+    for item in dest.iterdir():
+        if keep is not None and item == keep:
+            continue
+        if item.is_file() or item.is_symlink():
+            try:
+                item.unlink()
+            except OSError:
+                pass
+        elif item.is_dir():
+            shutil.rmtree(item, ignore_errors=True)
+
+
 def create_backup(root: Path | None = None) -> Path:
     root = root or project_root()
     dest_dir = backups_dir()
     dest_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup_path = dest_dir / f"painel-backup-{stamp}.tar.gz"
+    backup_path = dest_dir / f"painel-backup-{_backup_stamp()}.tar.gz"
 
     def _filter(tarinfo: tarfile.TarInfo) -> tarfile.TarInfo | None:
         name = tarinfo.name.replace("\\", "/")
@@ -103,8 +123,67 @@ def create_backup(root: Path | None = None) -> Path:
         return tarinfo
 
     with tarfile.open(backup_path, "w:gz") as tar:
-        tar.add(root, arcname=f"painel-{stamp}", filter=_filter)
+        tar.add(root, arcname=backup_path.stem.replace(".tar", ""), filter=_filter)
     return backup_path
+
+
+def _is_appimage() -> bool:
+    return bool(os.environ.get("APPIMAGE"))
+
+
+def _appimage_path() -> Path | None:
+    value = os.environ.get("APPIMAGE", "").strip()
+    if not value:
+        return None
+    p = Path(value)
+    return p if p.exists() else None
+
+
+def _run_root(argv: list[str]) -> subprocess.CompletedProcess[str]:
+    commands = []
+    if shutil.which("pkexec"):
+        commands.append(["pkexec", *argv])
+    if shutil.which("sudo"):
+        commands.append(["sudo", *argv])
+    commands.append(argv)
+    last: subprocess.CompletedProcess[str] | None = None
+    for cmd in commands:
+        try:
+            last = subprocess.run(cmd, text=True, capture_output=True, check=False)
+        except OSError as exc:
+            last = subprocess.CompletedProcess(cmd, 1, "", str(exc))
+        if last.returncode == 0:
+            return last
+    return last or subprocess.CompletedProcess(argv, 1, "", "nenhum método de elevação disponível")
+
+
+def _replace_dir_contents(src: Path, dst: Path) -> None:
+    dst.mkdir(parents=True, exist_ok=True)
+    if _can_write_path(dst):
+        for item in src.iterdir():
+            target = dst / item.name
+            if item.is_dir():
+                if target.exists() and not target.is_dir():
+                    target.unlink()
+                if target.is_dir():
+                    shutil.rmtree(target)
+                shutil.copytree(item, target)
+            else:
+                shutil.copy2(item, target)
+        return
+
+    # Fallback com privilégios para instalações system-wide.
+    script = f"""
+set -eu
+src={str(src)!r}
+dst={str(dst)!r}
+mkdir -p "$dst"
+cp -a "$src"/. "$dst"/
+"""
+    proc = _run_root(["bash", "-c", script])
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or "falha ao copiar arquivos").strip()
+        raise RuntimeError(err)
 
 
 def restore_backup(backup_path: Path, root: Path | None = None) -> None:
@@ -117,21 +196,22 @@ def restore_backup(backup_path: Path, root: Path | None = None) -> None:
         if not entries:
             raise RuntimeError("backup vazio")
         src = entries[0]
+        # copy without .git
+        stage = Path(tmp) / "_stage"
+        stage.mkdir()
         for item in src.iterdir():
             if item.name == ".git":
                 continue
-            target = root / item.name
+            target = stage / item.name
             if item.is_dir():
-                if target.exists() and not target.is_dir():
-                    target.unlink()
-                if target.is_dir():
-                    shutil.rmtree(target)
                 shutil.copytree(item, target)
             else:
                 shutil.copy2(item, target)
+        _replace_dir_contents(stage, root)
 
 
 GITHUB_REPO = "FernandoGabrielSilva/Painel"
+RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 
 def _version_tuple(value: str) -> tuple[int, ...]:
@@ -148,21 +228,52 @@ def _version_tuple(value: str) -> tuple[int, ...]:
     return tuple(parts) if parts else (0,)
 
 
-def _latest_release_version() -> str:
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+def _fetch_latest_release() -> dict:
     req = urllib.request.Request(
-        url,
+        RELEASES_API,
         headers={
             "Accept": "application/vnd.github+json",
             "User-Agent": "Painel-Updater",
         },
     )
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:
         data = json.loads(resp.read().decode("utf-8"))
+    if not isinstance(data, dict):
+        raise RuntimeError("resposta inválida da API de releases")
+    return data
+
+
+def _latest_release_version() -> str:
+    data = _fetch_latest_release()
     tag = data.get("tag_name") or data.get("name") or ""
     if not isinstance(tag, str):
         return ""
     return tag.strip()
+
+
+def _download_file(url: str, dest: Path) -> None:
+    req = urllib.request.Request(url, headers={"User-Agent": "Painel-Updater"})
+    with urllib.request.urlopen(req, timeout=120) as resp, dest.open("wb") as fh:
+        shutil.copyfileobj(resp, fh)
+
+
+def _find_release_asset(release: dict, name: str) -> str:
+    assets = release.get("assets")
+    if not isinstance(assets, list):
+        return ""
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        if asset.get("name") == name:
+            url = asset.get("browser_download_url")
+            if isinstance(url, str) and url:
+                return url
+    return ""
+
+
+def _can_write_path(path: Path) -> bool:
+    target = path if path.exists() else path.parent
+    return os.access(target, os.W_OK)
 
 
 def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
@@ -189,14 +300,14 @@ def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
             )
         if _version_tuple(latest) > _version_tuple(local_version):
             return UpdateCheckResult(
-                False,
+                True,
                 True,
                 local=local_version,
                 remote=latest.lstrip("v"),
                 message_key="update_available_release",
             )
         return UpdateCheckResult(
-            False,
+            True,
             False,
             local=local_version,
             remote=latest.lstrip("v"),
@@ -246,10 +357,91 @@ def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
     )
 
 
+def _install_source_release(root: Path, release: dict, version: str) -> None:
+    tag = release.get("tag_name")
+    if not isinstance(tag, str) or not tag:
+        tag = f"v{version}"
+    asset_name = f"painel-{tag}-source.tar.gz"
+    url = _find_release_asset(release, asset_name)
+    if not url:
+        # fallback to generic tarball
+        asset_name = f"painel-{tag}-linux-generic.tar.gz"
+        url = _find_release_asset(release, asset_name)
+    if not url:
+        raise RuntimeError(f"asset de atualização não encontrado ({asset_name})")
+
+    with tempfile.TemporaryDirectory(prefix="painel-update-") as tmp:
+        archive = Path(tmp) / asset_name
+        _download_file(url, archive)
+        extract_dir = Path(tmp) / "extract"
+        extract_dir.mkdir()
+        with tarfile.open(archive, "r:gz") as tar:
+            tar.extractall(extract_dir, filter="data")
+        entries = [p for p in extract_dir.iterdir() if p.is_dir()]
+        if not entries:
+            raise RuntimeError("pacote de atualização vazio")
+        src = entries[0]
+        # sanity check
+        if not (src / "app").exists() or not (src / "painel.py").exists():
+            raise RuntimeError("pacote de atualização inválido")
+        _replace_dir_contents(src, root)
+
+
+def _install_appimage_release(release: dict, version: str) -> Path:
+    appimage = _appimage_path()
+    if appimage is None:
+        raise RuntimeError("caminho do AppImage não encontrado")
+
+    tag = release.get("tag_name")
+    if not isinstance(tag, str) or not tag:
+        tag = f"v{version}"
+    asset_name = f"Painel-{version}-x86_64.AppImage"
+    url = _find_release_asset(release, asset_name)
+    if not url:
+        raise RuntimeError(f"asset AppImage não encontrado ({asset_name})")
+
+    backup = backups_dir() / f"painel-appimage-backup-{_backup_stamp()}"
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(appimage, backup)
+
+    with tempfile.TemporaryDirectory(prefix="painel-appimage-") as tmp:
+        downloaded = Path(tmp) / asset_name
+        _download_file(url, downloaded)
+        downloaded.chmod(0o755)
+        # replace atomically in same dir when possible
+        tmp_target = appimage.with_name(appimage.name + ".new")
+        shutil.copy2(downloaded, tmp_target)
+        tmp_target.chmod(0o755)
+        os.replace(tmp_target, appimage)
+    return backup
+
+
 def perform_update(root: Path | None = None) -> UpdateResult:
     root = root or project_root()
+
     if not is_git_repo(root):
-        return UpdateResult(False, "update_no_git")
+        try:
+            release = _fetch_latest_release()
+        except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+            return UpdateResult(False, "update_check_failed", error=str(exc))
+        latest = str(release.get("tag_name") or "").strip().lstrip("v")
+        if not latest:
+            return UpdateResult(False, "update_check_failed", error="release não encontrada")
+        if _version_tuple(latest) <= _version_tuple(current_version(root)):
+            return UpdateResult(True, "update_up_to_date")
+
+        try:
+            if _is_appimage():
+                backup = _install_appimage_release(release, latest)
+                cleanup_old_backups(keep=backup)
+                return UpdateResult(True, "update_done", backup_path=str(backup))
+            backup = create_backup(root)
+            _install_source_release(root, release, latest)
+            cleanup_old_backups(keep=backup)
+            return UpdateResult(True, "update_done", backup_path=str(backup))
+        except (OSError, RuntimeError, tarfile.TarError, urllib.error.URLError, TimeoutError) as exc:
+            return UpdateResult(False, "update_failed", error=str(exc))
+
     remote = _remote_name(root)
     if not remote:
         return UpdateResult(False, "update_no_remote")
@@ -280,6 +472,7 @@ def perform_update(root: Path | None = None) -> UpdateResult:
                 backup_path=str(backup),
             )
 
+    cleanup_old_backups(keep=backup)
     return UpdateResult(True, "update_done", backup_path=str(backup))
 
 
