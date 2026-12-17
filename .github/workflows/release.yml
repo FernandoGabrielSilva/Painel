@@ -230,8 +230,70 @@ jobs:
           name: arch
           path: dist/*
 
+  appimage:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - name: Build AppImage
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        shell: bash
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends imagemagick desktop-file-utils file curl
+
+          APP=Painel
+          APPDIR="$PWD/AppDir"
+          mkdir -p "$APPDIR/usr/share/painel" "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+
+          tar --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' --exclude='dist' --exclude='AppDir' \
+            -cf - . | tar -C "$APPDIR/usr/share/painel" -xf -
+
+          cat > "$APPDIR/AppRun" << 'SH'
+          #!/usr/bin/env bash
+          set -e
+          HERE="$(dirname "$(readlink -f "${0}")")"
+          export PYTHONPATH="$HERE/usr/share/painel${PYTHONPATH:+:$PYTHONPATH}"
+          exec python3 "$HERE/usr/share/painel/painel.py" "$@"
+          SH
+          chmod +x "$APPDIR/AppRun"
+
+          cat > "$APPDIR/usr/share/applications/painel.desktop" << EOF
+          [Desktop Entry]
+          Type=Application
+          Name=Painel
+          Comment=GTK system tools panel
+          Exec=painel
+          Icon=painel
+          Terminal=false
+          Categories=Utility;System;
+          EOF
+          cp "$APPDIR/usr/share/applications/painel.desktop" "$APPDIR/painel.desktop"
+
+          # Simple icon
+          convert -size 256x256 xc:'#2f6f66' -fill white -gravity center -pointsize 72 -annotate 0 'P' "$APPDIR/usr/share/icons/hicolor/256x256/apps/painel.png"
+          cp "$APPDIR/usr/share/icons/hicolor/256x256/apps/painel.png" "$APPDIR/painel.png"
+          ln -sf "usr/share/icons/hicolor/256x256/apps/painel.png" "$APPDIR/.DirIcon"
+
+          curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x /tmp/appimagetool
+
+          mkdir -p dist
+          ARCH=x86_64 /tmp/appimagetool --appimage-extract-and-run "$APPDIR" "dist/Painel-${VERSION}-x86_64.AppImage"
+          (cd dist && sha256sum "Painel-${VERSION}-x86_64.AppImage" > "Painel-${VERSION}-x86_64.AppImage.sha256")
+          ls -lah dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: dist/*
+
   publish:
-    needs: [prepare, source, deb, rpm, arch]
+    needs: [prepare, source, deb, rpm, arch, appimage]
     if: always() && needs.prepare.result == 'success'
     runs-on: ubuntu-latest
     steps:
@@ -307,6 +369,7 @@ jobs:
             echo
             echo "## Downloads por distribuição"
             echo
+            echo "- **AppImage (Linux x86_64)**: \`Painel-${TAG#v}-x86_64.AppImage\`"
             echo "- **Arch Linux**: \`painel-${TAG#v}-1-any.pkg.tar.zst\` (ou cópia \`*-arch-any*.pkg.tar.zst\`)"
             echo "- **Debian**: \`painel_${TAG#v}_debian_all.deb\`"
             echo "- **Ubuntu**: \`painel_${TAG#v}_ubuntu_all.deb\`"
