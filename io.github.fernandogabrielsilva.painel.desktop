@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Painel
+Comment=System tools panel
+Exec=painel
+Icon=applications-system-symbolic
+Terminal=false
+Categories=System;Utility;GTK;
+StartupNotify=true

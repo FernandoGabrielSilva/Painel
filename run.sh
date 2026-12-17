@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-exec python3 "$DIR/painel.py" "$@"
+cd "$(dirname "$0")"
+if [ -x ./target/release/painel ]; then
+  exec ./target/release/painel "$@"
+fi
+if [ -x ./target/debug/painel ]; then
+  exec ./target/debug/painel "$@"
+fi
+exec cargo run -- "$@"
