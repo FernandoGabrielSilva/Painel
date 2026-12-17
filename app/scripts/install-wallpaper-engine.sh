@@ -1,233 +1,211 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# ==========================================
-# WALLPAPER ENGINE KDE + NOCTALIA W ENGINE
-# Portable installer (multi-distro)
-# ==========================================
+# ================================================
+# WALLPAPER ENGINE KDE - CACHYOS / HYPRLAND
+# Instalação completa + integração Noctalia W Engine
+# ================================================
 
 REPO="WallpaperEngineLover/linux-wallpaperengine-kde"
 ARCHIVE="linux-wallpaperengine-kde-portable-x86_64.tar.gz"
+RELEASE_URL="https://github.com/${REPO}/releases/latest/download/${ARCHIVE}"
 
 INSTALL_DIR="$HOME/.local/share/linux-wallpaperengine-kde"
 PLUGIN="$HOME/.local/state/noctalia/plugins/materialized/community/w-engine/start.luau"
-BACKUP="${PLUGIN}.bak"
+WRAPPER="/usr/local/bin/linux-wallpaperengine"
 
+TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 TMP="$(mktemp -d)"
-cleanup() { rm -rf "$TMP"; }
+STAGE="${INSTALL_DIR}.new"
+
+cleanup() {
+    rm -rf "$TMP" "$STAGE"
+}
 trap cleanup EXIT
 
-echo "======================================"
-echo " Wallpaper Engine (KDE) installer"
-echo "======================================"
-
-# 1. Check required tools
-for cmd in curl tar python3; do
-  if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "ERROR: required command not found: $cmd"
-    echo "Install it with your distribution package manager and try again."
+fail() {
+    echo
+    echo "ERRO: $*"
     exit 1
-  fi
+}
+
+echo "============================================"
+echo " WALLPAPER ENGINE KDE - INSTALADOR COMPLETO"
+echo "============================================"
+
+# 1. Verificações
+echo
+echo "[1/7] Verificando sistema..."
+
+[[ "$(uname -m)" == "x86_64" ]] || fail "Este instalador requer x86_64."
+[[ -f "$PLUGIN" ]] || fail "Plugin W Engine não encontrado: $PLUGIN"
+
+for cmd in curl tar python3 pacman sudo; do
+    command -v "$cmd" >/dev/null 2>&1 || fail "Comando ausente: $cmd"
 done
 
-# Pick a privilege escalator for system package install.
-# Inside the embedded terminal (-t 0) sudo prompts there; otherwise use pkexec.
-SUDO=""
-if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
-  if [[ -t 0 ]] && command -v sudo >/dev/null 2>&1; then
-    SUDO="sudo"
-  elif command -v pkexec >/dev/null 2>&1; then
-    SUDO="pkexec"
-  elif command -v sudo >/dev/null 2>&1; then
-    SUDO="sudo"
-  else
-    echo "ERROR: need sudo or pkexec to install system dependencies."
-    exit 1
-  fi
-fi
+ENGINE_LINE="$(grep -cE '^[[:space:]]*local cmd = "setsid .*linux-wallpaperengine "' "$PLUGIN" || true)"
+[[ "$ENGINE_LINE" == "1" ]] || fail "Não encontrei exatamente a linha de inicialização esperada no plugin."
 
-run_root() {
-  if [[ -n "$SUDO" ]]; then
-    "$SUDO" "$@"
-  else
-    "$@"
-  fi
-}
-
-install_deps() {
-  echo
-  echo "[1/6] Installing dependencies..."
-
-  if command -v pacman >/dev/null 2>&1; then
-    run_root pacman -S --needed --noconfirm \
-      mesa libglvnd \
-      libxrandr libxinerama libxcomposite libxdamage \
-      libxcursor libxi libxxf86vm \
-      wayland wayland-protocols \
-      libpulse alsa-lib \
-      nss at-spi2-core libcups \
-      pango cairo gtk3 \
-      libdrm libxshmfence libxkbcommon
-
-  elif command -v apt-get >/dev/null 2>&1; then
-    run_root apt-get update
-    run_root apt-get install -y \
-      libgl1 libegl1 libgles2 \
-      libxrandr2 libxinerama1 libxcomposite1 libxdamage1 \
-      libxcursor1 libxi6 libxxf86vm1 \
-      libwayland-client0 libwayland-egl1 \
-      libpulse0 libasound2 \
-      libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
-      libpango-1.0-0 libcairo2 libgtk-3-0 \
-      libdrm2 libxshmfence1 libxkbcommon0
-
-  elif command -v dnf >/dev/null 2>&1; then
-    run_root dnf install -y \
-      mesa-libGL mesa-libEGL mesa-libGLES \
-      libXrandr libXinerama libXcomposite libXdamage \
-      libXcursor libXi libXxf86vm \
-      wayland wayland-protocols \
-      pulseaudio-libs alsa-lib \
-      nss at-spi2-core cups-libs \
-      pango cairo gtk3 \
-      libdrm libxshmfence libxkbcommon
-
-  elif command -v zypper >/dev/null 2>&1; then
-    run_root zypper --non-interactive install \
-      Mesa-libGL1 Mesa-libEGL1 \
-      libXrandr2 libXinerama1 libXcomposite1 libXdamage1 \
-      libXcursor1 libXi6 libXxf86vm1 \
-      libwayland-client0 libwayland-egl1 \
-      libpulse0 alsa-lib \
-      mozilla-nss libatk-1_0-0 libatk-bridge-2_0-0 libcups2 \
-      libpango-1_0-0 libcairo2 gtk3 \
-      libdrm2 libxshmfence1 libxkbcommon0
-
-  else
-    echo "ERROR: no supported package manager found (pacman/apt-get/dnf/zypper)."
-    echo "Install the Wallpaper Engine dependencies manually, then re-run."
-    exit 1
-  fi
-}
-
-install_deps
-
-# 2. Download latest portable release
+# 2. Dependências oficiais para Arch
 echo
-echo "[2/6] Downloading Wallpaper Engine (latest portable)..."
-URL="https://github.com/$REPO/releases/latest/download/$ARCHIVE"
-curl -fL --retry 3 --progress-bar "$URL" -o "$TMP/$ARCHIVE"
+echo "[2/7] Instalando dependências..."
 
-# 3. Extract and validate
+sudo pacman -S --needed \
+    glew freeglut sdl2 lz4 glm glfw \
+    fftw freetype2 harfbuzz dbus \
+    libxrandr libxinerama libxcomposite libxdamage \
+    libxcursor libxi libxxf86vm \
+    wayland wayland-protocols mesa gmp \
+    nss at-spi2-core libcups libxkbcommon \
+    pango cairo alsa-lib libdrm libxshmfence
+
+# 3. Download
 echo
-echo "[3/6] Extracting files..."
-mkdir -p "$TMP/extracted"
-tar -xzf "$TMP/$ARCHIVE" -C "$TMP/extracted"
+echo "[3/7] Baixando versão portable oficial..."
 
-ENGINE_SOURCE="$(find "$TMP/extracted" -type f -name linux-wallpaperengine -perm -u+x | head -n 1)"
-if [[ -z "$ENGINE_SOURCE" ]]; then
-  echo "ERROR: executable not found in the downloaded archive."
-  exit 1
-fi
+curl -fL --retry 3 \
+    "$RELEASE_URL" \
+    -o "$TMP/$ARCHIVE" || fail "Não foi possível baixar o arquivo."
 
-SOURCE_DIR="$(dirname "$ENGINE_SOURCE")"
+[[ -s "$TMP/$ARCHIVE" ]] || fail "Arquivo baixado está vazio."
 
-# Validate before installing
-"$ENGINE_SOURCE" --help >/dev/null 2>&1 || true
-
-# 4. Install into user directory
+# 4. Extração
 echo
-echo "[4/6] Installing files..."
+echo "[4/7] Extraindo todos os arquivos..."
+
+tar -xzf "$TMP/$ARCHIVE" -C "$TMP" ||
+    fail "Falha ao extrair o arquivo."
+
+SOURCE_DIR="$TMP/linux-wallpaperengine-kde-portable-x86_64"
+
+[[ -x "$SOURCE_DIR/linux-wallpaperengine" ]] ||
+    fail "Executável não encontrado na versão portable."
+
+# Copiar a pasta COMPLETA, incluindo lib, V8, CEF,
+# helpers, locales, recursos e arquivos auxiliares.
 mkdir -p "$(dirname "$INSTALL_DIR")"
-OLD_DIR="${INSTALL_DIR}.previous"
-rm -rf "$OLD_DIR"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+cp -a "$SOURCE_DIR/." "$STAGE/"
+
+# Teste de inicialização
+(
+    cd "$STAGE"
+    ./linux-wallpaperengine --help >/dev/null 2>&1
+) || fail "O novo renderizador não conseguiu iniciar."
+
+# 5. Instalação com backup
+echo
+echo "[5/7] Instalando renderizador..."
+
+OLD_INSTALL=""
 
 if [[ -d "$INSTALL_DIR" ]]; then
-  mv "$INSTALL_DIR" "$OLD_DIR"
+    OLD_INSTALL="${INSTALL_DIR}.backup.${TIMESTAMP}"
+    mv "$INSTALL_DIR" "$OLD_INSTALL"
 fi
 
-if ! mv "$SOURCE_DIR" "$INSTALL_DIR"; then
-  [[ -d "$OLD_DIR" ]] && mv "$OLD_DIR" "$INSTALL_DIR"
-  echo "ERROR: could not install to $INSTALL_DIR."
-  exit 1
+if ! mv "$STAGE" "$INSTALL_DIR"; then
+    if [[ -n "$OLD_INSTALL" && -d "$OLD_INSTALL" ]]; then
+        mv "$OLD_INSTALL" "$INSTALL_DIR"
+    fi
+    fail "Falha ao instalar. Instalação anterior preservada."
 fi
 
 ENGINE="$INSTALL_DIR/linux-wallpaperengine"
-if [[ ! -x "$ENGINE" ]]; then
-  echo "ERROR: installed executable not found."
-  [[ -d "$OLD_DIR" ]] && mv "$OLD_DIR" "$INSTALL_DIR"
-  exit 1
-fi
 
-rm -rf "$OLD_DIR"
-
-# 5. Check Steam assets
+# 6. Comando genérico permanente
 echo
-echo "[5/6] Checking Steam Wallpaper Engine assets..."
-ASSETS="$HOME/.local/share/Steam/steamapps/common/wallpaper_engine/assets"
-if [[ ! -d "$ASSETS" ]]; then
-  ASSETS="$HOME/.steam/steam/steamapps/common/wallpaper_engine/assets"
+echo "[6/7] Configurando comando do sistema..."
+
+WRAPPER_TMP="$TMP/linux-wallpaperengine"
+
+{
+    echo '#!/bin/sh'
+    echo '# WALLPAPERENGINE-KDE-MANAGED'
+    printf 'exec "%s" "$@"\n' "$ENGINE"
+} > "$WRAPPER_TMP"
+
+if [[ -e "$WRAPPER" ]] &&
+   ! grep -q "WALLPAPERENGINE-KDE-MANAGED" "$WRAPPER" 2>/dev/null; then
+    sudo cp -a "$WRAPPER" "${WRAPPER}.backup.${TIMESTAMP}"
 fi
 
-if [[ ! -d "$ASSETS" ]]; then
-  echo "ERROR: Wallpaper Engine assets not found."
-  echo "Make sure Wallpaper Engine is installed via Steam on this user."
-  echo "Checked:"
-  echo "  - $HOME/.local/share/Steam/steamapps/common/wallpaper_engine/assets"
-  echo "  - $HOME/.steam/steam/steamapps/common/wallpaper_engine/assets"
-  exit 1
-fi
+sudo install -D -m 755 "$WRAPPER_TMP" "$WRAPPER"
 
-# 6. Configure Noctalia W Engine plugin
+# 7. Integração com Noctalia
 echo
-echo "[6/6] Configuring Noctalia W Engine plugin..."
-if [[ ! -f "$PLUGIN" ]]; then
-  echo "ERROR: Noctalia W Engine plugin not found:"
-  echo "  $PLUGIN"
-  echo "Install/enable the W Engine plugin in Noctalia, then re-run."
-  exit 1
-fi
-
-if [[ ! -f "$BACKUP" ]]; then
-  cp "$PLUGIN" "$BACKUP"
-  echo "Backup created: $BACKUP"
-fi
+echo "[7/7] Integrando ao Noctalia W Engine..."
 
 python3 - "$PLUGIN" "$ENGINE" <<'PY'
-import pathlib
+from pathlib import Path
+from datetime import datetime
 import re
 import sys
 
-path = pathlib.Path(sys.argv[1])
+plugin = Path(sys.argv[1])
 engine = sys.argv[2]
-content = path.read_text(encoding="utf-8")
 
-pattern = r'^[ \t]*local cmd = "setsid .*?linux-wallpaperengine "\s*$'
-replacement = f'\tlocal cmd = "setsid {engine} "'
+content = plugin.read_text(encoding="utf-8")
+
+expected = f'local cmd = "setsid {engine} "'
+
+if expected in content:
+    print("Plugin já está configurado para o novo renderizador.")
+    sys.exit(0)
+
+pattern = r'^([ \t]*local cmd = "setsid ).*linux-wallpaperengine "\s*$'
 
 updated, count = re.subn(
     pattern,
-    lambda _: replacement,
+    lambda match: match.group(1) + engine + ' "',
     content,
     count=1,
     flags=re.MULTILINE,
 )
 
 if count != 1:
-    print("ERROR: could not find the expected W Engine launch line to update.")
+    print("ERRO: não foi possível localizar o comando de inicialização.")
     sys.exit(1)
 
-path.write_text(updated, encoding="utf-8")
-print("W Engine command updated.")
+backup = plugin.with_name(
+    plugin.name + ".backup." +
+    datetime.now().strftime("%Y%m%d-%H%M%S")
+)
+
+backup.write_text(content, encoding="utf-8")
+plugin.write_text(updated, encoding="utf-8")
+
+print("Plugin atualizado com sucesso.")
+print("Backup:", backup)
 PY
 
+# Verificações finais
 echo
-echo "======================================"
-echo " INSTALLATION COMPLETE"
-echo "======================================"
+echo "============================================"
+echo " INSTALAÇÃO CONCLUÍDA!"
+echo "============================================"
+
 echo
-echo "Executable: $ENGINE"
-echo "Assets:     $ASSETS"
-echo "Plugin:     $PLUGIN"
+echo "Renderizador:"
+echo "$ENGINE"
+
 echo
-echo "Open Noctalia and click Apply in W Engine settings."
+echo "Comando genérico:"
+echo "$WRAPPER"
+
+echo
+echo "Plugin:"
+echo "$PLUGIN"
+
+echo
+echo "Versão instalada:"
+"$WRAPPER" --help 2>&1 | head -n 3 || true
+
+echo
+echo "Wallpapers da Steam não foram modificados."
+echo "O renderizador antigo não foi desinstalado."
+echo
+echo "Abra o Noctalia e clique em Apply no W Engine."
+echo "============================================"
