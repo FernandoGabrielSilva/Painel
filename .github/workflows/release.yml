@@ -275,10 +275,13 @@ jobs:
           EOF
           cp "$APPDIR/usr/share/applications/painel.desktop" "$APPDIR/painel.desktop"
 
-          # Simple icon
-          convert -size 256x256 xc:'#2f6f66' -fill white -gravity center -pointsize 72 -annotate 0 'P' "$APPDIR/usr/share/icons/hicolor/256x256/apps/painel.png"
+          # Simple icon (no font dependency)
+          convert -size 256x256 xc:'#2f6f66' \
+            -fill '#eaf6f3' -draw 'roundrectangle 52,52 204,204 36,36' \
+            -fill '#2f6f66' -draw 'roundrectangle 84,90 172,112 10,10 roundrectangle 84,126 172,148 10,10 roundrectangle 84,162 140,184 10,10' \
+            "$APPDIR/usr/share/icons/hicolor/256x256/apps/painel.png"
           cp "$APPDIR/usr/share/icons/hicolor/256x256/apps/painel.png" "$APPDIR/painel.png"
-          ln -sf "usr/share/icons/hicolor/256x256/apps/painel.png" "$APPDIR/.DirIcon"
+          ln -sf "usr/share/icons/hicolor/256x256/apps/painel.png" "$APPDIR/.DirIcon" 
 
           curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x /tmp/appimagetool
