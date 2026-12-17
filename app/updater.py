@@ -129,16 +129,10 @@ def restore_backup(backup_path: Path, root: Path | None = None) -> None:
                 shutil.copy2(item, target)
 
 
-def _running_as_appimage() -> bool:
-    return bool(os.environ.get("APPIMAGE") or os.environ.get("APPDIR"))
-
-
 def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
     root = root or project_root()
     local_version = current_version(root)
     if not is_git_repo(root):
-        if _running_as_appimage():
-            return UpdateCheckResult(False, False, local=local_version, message_key="update_appimage")
         return UpdateCheckResult(False, False, local=local_version, message_key="update_no_git")
 
     remote = _remote_name(root)
@@ -187,8 +181,6 @@ def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
 def perform_update(root: Path | None = None) -> UpdateResult:
     root = root or project_root()
     if not is_git_repo(root):
-        if _running_as_appimage():
-            return UpdateResult(False, "update_appimage")
         return UpdateResult(False, "update_no_git")
     remote = _remote_name(root)
     if not remote:
