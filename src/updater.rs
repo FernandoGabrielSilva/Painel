@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPO: &str = "FernandoGabrielSilva/Painel";
 const RELEASES_API: &str = "https://api.github.com/repos/FernandoGabrielSilva/Painel/releases/latest";
 
 #[derive(Clone, Debug)]
@@ -293,7 +292,7 @@ pub fn perform_update() -> UpdateResult {
         let extract_dir = tmpdir.join("extract");
         let _ = fs::create_dir_all(&extract_dir);
         if let Err(e) = extract_tar_gz(&archive, &extract_dir) { let _ = fs::remove_dir_all(&tmpdir); return UpdateResult { ok:false, message_key:"update_failed".into(), backup_path: backup.to_string_lossy().to_string(), error:e }; }
-        let src = fs::read_dir(&extract_dir).ok().and_then(|mut it| it.flatten().find(|e| e.path().is_dir()).map(|e| e.path()));
+        let src = fs::read_dir(&extract_dir).ok().and_then(|it| it.flatten().find(|e| e.path().is_dir()).map(|e| e.path()));
         let Some(src) = src else { let _ = fs::remove_dir_all(&tmpdir); return UpdateResult { ok:false, message_key:"update_failed".into(), backup_path: backup.to_string_lossy().to_string(), error:"pacote de atualização vazio".into() }; };
         if let Err(e) = copy_dir_contents(&src, &root) { let _ = fs::remove_dir_all(&tmpdir); return UpdateResult { ok:false, message_key:"update_failed".into(), backup_path: backup.to_string_lossy().to_string(), error:e }; }
         let _ = fs::remove_dir_all(&tmpdir);

@@ -29,13 +29,6 @@ impl Default for SystemColors {
     }
 }
 
-fn to_hex(rgba: gdk::RGBA) -> String {
-    let r = (rgba.red().clamp(0.0, 1.0) * 255.0).round() as u8;
-    let g = (rgba.green().clamp(0.0, 1.0) * 255.0).round() as u8;
-    let b = (rgba.blue().clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", r, g, b)
-}
-
 fn contrast_text(color: &str) -> String {
     let c = color.trim_start_matches('#');
     if c.len() != 6 {
@@ -54,15 +47,9 @@ pub fn detect_colors() -> SystemColors {
     let dark = manager.is_dark();
     let mut colors = SystemColors { dark, ..SystemColors::default() };
 
-    // Try Adwaita accent
-    let accent_rgba = manager.accent_color_rgba();
-    let accent = to_hex(accent_rgba);
-    // accent_color_rgba always returns something; use it
-    if !accent.is_empty() {
-        colors.accent = accent.clone();
-        colors.on_accent = contrast_text(&accent);
-        colors.source = "Adwaita".into();
-    }
+    // Keep default accent; Adwaita runtime accent API varies by version.
+    // Noctalia CSS detection below may override.
+    let _ = manager;
 
     // Best-effort Noctalia GTK css
     if let Some(home) = std::env::var_os("HOME") {

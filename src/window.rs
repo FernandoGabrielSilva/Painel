@@ -1,12 +1,14 @@
 use crate::actions::{self, Action};
 use crate::config::{self, Config};
 use crate::i18n;
+use crate::runner::ScriptRunner;
 use crate::theme;
 use crate::updater;
 
 use adw::prelude::*;
-use gtk::{gio, glib};
-use libadwaita as adw;
+use gtk::prelude::*;
+use gtk::glib;
+use adw;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -17,8 +19,9 @@ struct State {
     config: Config,
     lang: String,
     actions: Vec<Action>,
-    busy: bool,
 }
+
+fn lang_of(state: &Rc<RefCell<State>>) -> String { state.borrow().lang.clone() }
 
 impl PanelWindow {
     pub fn new(app: &adw::Application) -> adw::ApplicationWindow {
@@ -26,12 +29,8 @@ impl PanelWindow {
 
         let config = config::load_config();
         let lang0 = config.language.clone();
-        let state = Rc::new(RefCell::new(State {
-            config,
-            lang: lang0.clone(),
-            actions: actions::actions(),
-            busy: false,
-        }));
+        let state = Rc::new(RefCell::new(State { config, lang: lang0.clone(), actions: actions::actions() }));
+        let runner = ScriptRunner::new();
 
         let window = adw::ApplicationWindow::builder()
             .application(app)
@@ -49,16 +48,19 @@ impl PanelWindow {
         stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
         stack.set_transition_duration(220);
 
-        // shared widgets
-        let terminal = vte::Terminal::new();
-        terminal.set_vexpand(true);
-        terminal.set_hexpand(true);
-        let term_scrolled = gtk::ScrolledWindow::builder().child(&terminal).vexpand(true).hexpand(true).min_content_height(320).build();
+        // Terminal widgets
         let term_title = gtk::Label::builder().label(i18n::t(&lang0, "terminal_idle")).xalign(0.0).css_classes(["panel-card-title"]).build();
         let term_desc = gtk::Label::builder().label(i18n::t(&lang0, "terminal_idle_desc")).xalign(0.0).wrap(true).css_classes(["panel-section-desc"]).build();
         let status_label = gtk::Label::builder().label(i18n::t(&lang0, "status_idle")).xalign(0.0).hexpand(true).css_classes(["panel-status-line"]).build();
         let stop_btn = gtk::Button::builder().label(i18n::t(&lang0, "stop")).sensitive(false).build();
         let clear_btn = gtk::Button::builder().label(i18n::t(&lang0, "clear")).build();
+        let send_btn = gtk::Button::builder().label(i18n::t(&lang0, "send")).sensitive(false).build();
+        let entry = gtk::Entry::builder().hexpand(true).placeholder_text(i18n::t(&lang0, "terminal_placeholder_idle")).sensitive(false).build();
+        let text_view = gtk::TextView::builder().editable(false).monospace(true).wrap_mode(gtk::WrapMode::Char).vexpand(true).hexpand(true).build();
+        let buffer = text_view.buffer();
+        buffer.set_text(&i18n::t(&lang0, "terminal_ready"));
+        let term_scrolled = gtk::ScrolledWindow::builder().child(&text_view).vexpand(true).hexpand(true).min_content_height(320).build();
+
         let update_status = gtk::Label::builder().label(i18n::t(&lang0, "update_not_checked")).xalign(0.0).wrap(true).css_classes(["panel-card-meta"]).build();
         let version_label = gtk::Label::builder().label(i18n::tf(&lang0, "version_label", &[("version", &updater::current_version())])).xalign(0.0).wrap(true).css_classes(["panel-card-meta"]).build();
         let backup_label = gtk::Label::builder().label("").xalign(0.0).wrap(true).visible(false).css_classes(["panel-card-meta"]).build();
@@ -66,7 +68,7 @@ impl PanelWindow {
         let check_btn = gtk::Button::builder().label(i18n::t(&lang0, "check_updates")).build();
         let open_backups_btn = gtk::Button::builder().label(i18n::t(&lang0, "open_backups")).build();
 
-        // sidebar
+        // Sidebar
         let sidebar_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
         sidebar_box.set_margin_top(16); sidebar_box.set_margin_bottom(16); sidebar_box.set_margin_start(12); sidebar_box.set_margin_end(12);
         let nav_list = gtk::ListBox::new();
@@ -88,11 +90,10 @@ impl PanelWindow {
         let split = adw::NavigationSplitView::new();
         split.set_sidebar(Some(&sidebar_page));
 
-        // pages
-        let overview = build_overview(&state, &stack, &terminal, &term_title, &term_desc, &status_label, &stop_btn, &toast_overlay);
-        let actions_page = build_actions_page(&state, &stack, &terminal, &term_title, &term_desc, &status_label, &stop_btn, &toast_overlay);
-        let terminal_page = build_terminal_page(&state, &term_title, &term_desc, &term_scrolled, &status_label, &stop_btn, &clear_btn);
-        let settings_page = build_settings_page(&state, &window, &version_label, &update_status, &check_btn, &update_btn, &open_backups_btn, &backup_label, &toast_overlay);
+        let overview = build_overview(&state, &stack, &runner, &term_title, &term_desc, &status_label, &stop_btn, &entry, &send_btn, &buffer, &term_scrolled, &toast_overlay);
+        let actions_page = build_actions_page(&state, &stack, &runner, &term_title, &term_desc, &status_label, &stop_btn, &entry, &send_btn, &buffer, &term_scrolled, &toast_overlay);
+        let terminal_page = build_terminal_page(&state, &term_title, &term_desc, &term_scrolled, &status_label, &stop_btn, &clear_btn, &entry, &send_btn);
+        let settings_page = build_settings_page(&state, &version_label, &update_status, &check_btn, &update_btn, &open_backups_btn, &backup_label, &toast_overlay);
         let about_page = build_about_page(&state);
 
         stack.add_named(&overview, Some("overview"));
@@ -112,33 +113,40 @@ impl PanelWindow {
         }
         if let Some(row) = nav_list.row_at_index(0) { nav_list.select_row(Some(&row)); }
 
-        // stop/clear/child-exited handlers once
+        // clear
         {
-            let terminal_c = terminal.clone();
-            clear_btn.connect_clicked(move |_| { terminal_c.reset(true, true); });
+            let buffer_c = buffer.clone();
+            let state_c = state.clone();
+            clear_btn.connect_clicked(move |_| {
+                let lang = state_c.borrow().lang.clone();
+                buffer_c.set_text(&i18n::t(&lang, "terminal_ready"));
+            });
         }
+        // stop
         {
-            let term_c = terminal.clone();
-            stop_btn.connect_clicked(move |_| {
-                // send Ctrl+C to running process
-                term_c.feed_child(b"\x03");
+            let runner_c = runner.clone();
+            stop_btn.connect_clicked(move |_| { runner_c.stop(); });
+        }
+        // send
+        {
+            let runner_c = runner.clone();
+            let entry_c = entry.clone();
+            send_btn.connect_clicked(move |_| {
+                let text = entry_c.text().to_string();
+                if !text.is_empty() {
+                    let _ = runner_c.send(&format!("{text}\n"));
+                    entry_c.set_text("");
+                }
             });
         }
         {
-            let state_c = state.clone();
-            let status_c = status_label.clone();
-            let stop_c = stop_btn.clone();
-            let toast_c = toast_overlay.clone();
-            terminal.connect_child_exited(move |_, status| {
-                let lang = state_c.borrow().lang.clone();
-                state_c.borrow_mut().busy = false;
-                stop_c.set_sensitive(false);
-                if status == 0 {
-                    status_c.set_label(&i18n::t(&lang, "status_done"));
-                    toast_c.add_toast(adw::Toast::new(&i18n::t(&lang, "action_done")));
-                } else {
-                    status_c.set_label(&i18n::tf(&lang, "status_error_code", &[("code", &status.to_string())]));
-                    toast_c.add_toast(adw::Toast::new(&i18n::t(&lang, "action_failed")));
+            let runner_c = runner.clone();
+            let entry_c = entry.clone();
+            entry.connect_activate(move |_| {
+                let text = entry_c.text().to_string();
+                if !text.is_empty() {
+                    let _ = runner_c.send(&format!("{text}\n"));
+                    entry_c.set_text("");
                 }
             });
         }
@@ -151,7 +159,7 @@ impl PanelWindow {
         split.set_content(Some(&page));
 
         let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 860sp").unwrap());
-        breakpoint.add_setter(&split, "collapsed", &true.to_value());
+        breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
         window.add_breakpoint(breakpoint);
         window.set_content(Some(&split));
 
@@ -163,23 +171,28 @@ fn make_scrolled(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
     gtk::ScrolledWindow::builder().child(child).vexpand(true).hexpand(true).build()
 }
 
-fn action_label(state: &Rc<RefCell<State>>, key: &str) -> String {
-    let lang = state.borrow().lang.clone();
-    i18n::t(&lang, key)
+fn append_output(buffer: &gtk::TextBuffer, text: &str) {
+    let mut end = buffer.end_iter();
+    buffer.insert(&mut end, text);
 }
 
-fn lang_of(state: &Rc<RefCell<State>>) -> String {
-    state.borrow().lang.clone()
+fn scroll_to_end(scrolled: &gtk::ScrolledWindow) {
+    let adj = scrolled.vadjustment();
+    adj.set_value(adj.upper() - adj.page_size());
 }
 
 fn build_overview(
     state: &Rc<RefCell<State>>,
     stack: &gtk::Stack,
-    terminal: &vte::Terminal,
+    runner: &ScriptRunner,
     term_title: &gtk::Label,
     term_desc: &gtk::Label,
     status_label: &gtk::Label,
     stop_btn: &gtk::Button,
+    entry: &gtk::Entry,
+    send_btn: &gtk::Button,
+    buffer: &gtk::TextBuffer,
+    term_scrolled: &gtk::ScrolledWindow,
     toast_overlay: &adw::ToastOverlay,
 ) -> gtk::Widget {
     let lang = lang_of(state);
@@ -200,7 +213,7 @@ fn build_overview(
     let count = state.borrow().actions.len().to_string();
     for (icon, value, title, desc) in [
         ("system-run-symbolic", count, i18n::t(&lang, "stat_tools"), i18n::t(&lang, "stat_tools_desc")),
-        ("utilities-terminal-symbolic", "VTE".to_string(), i18n::t(&lang, "stat_terminal"), i18n::t(&lang, "stat_terminal_desc")),
+        ("utilities-terminal-symbolic", "PTY".to_string(), i18n::t(&lang, "stat_terminal"), i18n::t(&lang, "stat_terminal_desc")),
         ("preferences-color-symbolic", "GTK".to_string(), i18n::t(&lang, "stat_theme"), i18n::t(&lang, "stat_theme_desc")),
     ] {
         let card = gtk::Box::new(gtk::Orientation::Horizontal, 12);
@@ -218,10 +231,9 @@ fn build_overview(
     box_.append(&gtk::Label::builder().label(i18n::t(&lang, "quick_actions")).xalign(0.0).css_classes(["panel-section-title"]).build());
     let actions_box = gtk::Box::new(gtk::Orientation::Vertical, 12);
     for action in state.borrow().actions.clone() {
-        actions_box.append(&build_action_row(&action, state, stack, terminal, term_title, term_desc, status_label, stop_btn, toast_overlay));
+        actions_box.append(&build_action_row(&action, state, stack, runner, term_title, term_desc, status_label, stop_btn, entry, send_btn, buffer, term_scrolled, toast_overlay));
     }
     box_.append(&actions_box);
-
     make_scrolled(&box_).upcast()
 }
 
@@ -229,11 +241,15 @@ fn build_action_row(
     action: &Action,
     state: &Rc<RefCell<State>>,
     stack: &gtk::Stack,
-    terminal: &vte::Terminal,
+    runner: &ScriptRunner,
     term_title: &gtk::Label,
     term_desc: &gtk::Label,
     status_label: &gtk::Label,
     stop_btn: &gtk::Button,
+    entry: &gtk::Entry,
+    send_btn: &gtk::Button,
+    buffer: &gtk::TextBuffer,
+    term_scrolled: &gtk::ScrolledWindow,
     toast_overlay: &adw::ToastOverlay,
 ) -> gtk::Widget {
     let lang = lang_of(state);
@@ -255,14 +271,18 @@ fn build_action_row(
     let action_clone = action.clone();
     let state_c = state.clone();
     let stack_c = stack.clone();
-    let terminal_c = terminal.clone();
+    let runner_c = runner.clone();
     let term_title_c = term_title.clone();
     let term_desc_c = term_desc.clone();
     let status_label_c = status_label.clone();
     let stop_btn_c = stop_btn.clone();
+    let entry_c = entry.clone();
+    let send_btn_c = send_btn.clone();
+    let buffer_c = buffer.clone();
+    let term_scrolled_c = term_scrolled.clone();
     let toast_c = toast_overlay.clone();
     btn.connect_clicked(move |_| {
-        run_action(&action_clone, &state_c, &stack_c, &terminal_c, &term_title_c, &term_desc_c, &status_label_c, &stop_btn_c, &toast_c);
+        run_action(&action_clone, &state_c, &stack_c, &runner_c, &term_title_c, &term_desc_c, &status_label_c, &stop_btn_c, &entry_c, &send_btn_c, &buffer_c, &term_scrolled_c, &toast_c);
     });
     row.append(&btn);
     row.upcast()
@@ -271,11 +291,15 @@ fn build_action_row(
 fn build_actions_page(
     state: &Rc<RefCell<State>>,
     stack: &gtk::Stack,
-    terminal: &vte::Terminal,
+    runner: &ScriptRunner,
     term_title: &gtk::Label,
     term_desc: &gtk::Label,
     status_label: &gtk::Label,
     stop_btn: &gtk::Button,
+    entry: &gtk::Entry,
+    send_btn: &gtk::Button,
+    buffer: &gtk::TextBuffer,
+    term_scrolled: &gtk::ScrolledWindow,
     toast_overlay: &adw::ToastOverlay,
 ) -> gtk::Widget {
     let lang = lang_of(state);
@@ -284,7 +308,7 @@ fn build_actions_page(
     box_.append(&gtk::Label::builder().label(i18n::t(&lang, "actions_title")).xalign(0.0).css_classes(["panel-page-title"]).build());
     box_.append(&gtk::Label::builder().label(i18n::t(&lang, "actions_desc")).xalign(0.0).wrap(true).css_classes(["panel-page-desc"]).build());
     for action in state.borrow().actions.clone() {
-        box_.append(&build_action_row(&action, state, stack, terminal, term_title, term_desc, status_label, stop_btn, toast_overlay));
+        box_.append(&build_action_row(&action, state, stack, runner, term_title, term_desc, status_label, stop_btn, entry, send_btn, buffer, term_scrolled, toast_overlay));
     }
     make_scrolled(&box_).upcast()
 }
@@ -297,6 +321,8 @@ fn build_terminal_page(
     status_label: &gtk::Label,
     stop_btn: &gtk::Button,
     clear_btn: &gtk::Button,
+    entry: &gtk::Entry,
+    send_btn: &gtk::Button,
 ) -> gtk::Widget {
     let lang = lang_of(state);
     let box_ = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -311,6 +337,11 @@ fn build_terminal_page(
     controls.append(clear_btn);
     box_.append(&controls);
     box_.append(term_scrolled);
+    let input_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    input_row.append(&gtk::Label::new(Some("$")));
+    input_row.append(entry);
+    input_row.append(send_btn);
+    box_.append(&input_row);
     box_.upcast()
 }
 
@@ -318,15 +349,19 @@ fn run_action(
     action: &Action,
     state: &Rc<RefCell<State>>,
     stack: &gtk::Stack,
-    terminal: &vte::Terminal,
+    runner: &ScriptRunner,
     term_title: &gtk::Label,
     term_desc: &gtk::Label,
     status_label: &gtk::Label,
     stop_btn: &gtk::Button,
+    entry: &gtk::Entry,
+    send_btn: &gtk::Button,
+    buffer: &gtk::TextBuffer,
+    term_scrolled: &gtk::ScrolledWindow,
     toast_overlay: &adw::ToastOverlay,
 ) {
     let lang = lang_of(state);
-    if state.borrow().busy {
+    if runner.is_running() {
         toast_overlay.add_toast(adw::Toast::new(&i18n::t(&lang, "action_running")));
         return;
     }
@@ -338,52 +373,62 @@ fn run_action(
         return;
     }
 
-    state.borrow_mut().busy = true;
     term_title.set_label(&i18n::t(&lang, action.title_key));
     term_desc.set_label(&i18n::t(&lang, action.desc_key));
     status_label.set_label(&i18n::tf(&lang, "running_action", &[("name", &i18n::t(&lang, action.title_key))]));
     stop_btn.set_sensitive(true);
+    entry.set_sensitive(true);
+    send_btn.set_sensitive(true);
     stack.set_visible_child_name("terminal");
-    terminal.reset(true, true);
+    buffer.set_text("");
+    append_output(buffer, &format!("$ bash {}\n", script.display()));
 
-    let script_s = script.to_string_lossy().to_string();
-    let argv = ["bash", script_s.as_str()];
-    let envv: Vec<String> = std::env::vars().map(|(k, v)| format!("{k}={v}")).collect();
-    let env_refs: Vec<&str> = envv.iter().map(|s| s.as_str()).collect();
-    let state_c = state.clone();
-    let status_c = status_label.clone();
-    let stop_c = stop_btn.clone();
-    let toast_c = toast_overlay.clone();
+    let (tx_out, rx_out) = async_channel::unbounded::<String>();
+    let (tx_done, rx_done) = async_channel::unbounded::<i32>();
 
-    terminal.spawn_async(
-        vte::PtyFlags::DEFAULT,
-        None::<&str>,
-        &argv,
-        &env_refs,
-        glib::SpawnFlags::DEFAULT,
-        || {},
-        -1,
-        gio::Cancellable::NONE,
-        move |res| {
-            let lang = state_c.borrow().lang.clone();
-            match res {
-                Ok(_pid) => {
-                    // pid tracked by vte; stop uses Ctrl+C
-                }
-                Err(e) => {
-                    state_c.borrow_mut().busy = false;
-                    stop_c.set_sensitive(false);
-                    status_c.set_label(&i18n::tf(&lang, "status_error_code", &[("code", &e.to_string())]));
-                    toast_c.add_toast(adw::Toast::new(&i18n::t(&lang, "action_failed")));
-                }
+    let on_output = move |text: String| {
+        let _ = tx_out.send_blocking(text);
+    };
+    let on_finished = move |code: i32| {
+        let _ = tx_done.send_blocking(code);
+    };
+
+    let buffer_out = buffer.clone();
+    let scroll_out = term_scrolled.clone();
+    glib::MainContext::default().spawn_local(async move {
+        while let Ok(text) = rx_out.recv().await {
+            append_output(&buffer_out, &text);
+            scroll_to_end(&scroll_out);
+        }
+    });
+
+    let state_done = state.clone();
+    let status_done = status_label.clone();
+    let stop_done = stop_btn.clone();
+    let entry_done = entry.clone();
+    let send_done = send_btn.clone();
+    let toast_done = toast_overlay.clone();
+    glib::MainContext::default().spawn_local(async move {
+        if let Ok(code) = rx_done.recv().await {
+            let lang = state_done.borrow().lang.clone();
+            stop_done.set_sensitive(false);
+            entry_done.set_sensitive(false);
+            send_done.set_sensitive(false);
+            if code == 0 {
+                status_done.set_label(&i18n::t(&lang, "status_done"));
+                toast_done.add_toast(adw::Toast::new(&i18n::t(&lang, "action_done")));
+            } else {
+                status_done.set_label(&i18n::tf(&lang, "status_error_code", &[("code", &code.to_string())]));
+                toast_done.add_toast(adw::Toast::new(&i18n::t(&lang, "action_failed")));
             }
-        },
-    );
+        }
+    });
+
+    runner.run(&script, on_output, on_finished);
 }
 
 fn build_settings_page(
     state: &Rc<RefCell<State>>,
-    window: &adw::ApplicationWindow,
     version_label: &gtk::Label,
     update_status: &gtk::Label,
     check_btn: &gtk::Button,
@@ -398,7 +443,6 @@ fn build_settings_page(
     box_.append(&gtk::Label::builder().label(i18n::t(&lang, "settings_title")).xalign(0.0).css_classes(["panel-page-title"]).build());
     box_.append(&gtk::Label::builder().label(i18n::t(&lang, "settings_desc")).xalign(0.0).wrap(true).css_classes(["panel-page-desc"]).build());
 
-    // language
     let lang_card = gtk::Box::new(gtk::Orientation::Vertical, 8);
     lang_card.add_css_class("panel-card");
     lang_card.append(&gtk::Label::builder().label(i18n::t(&lang, "language_section")).xalign(0.0).css_classes(["panel-card-title"]).build());
@@ -427,7 +471,6 @@ fn build_settings_page(
     lang_card.append(&dropdown);
     box_.append(&lang_card);
 
-    // updates
     let upd_card = gtk::Box::new(gtk::Orientation::Vertical, 8);
     upd_card.add_css_class("panel-card");
     upd_card.append(&gtk::Label::builder().label(i18n::t(&lang, "updates_section")).xalign(0.0).css_classes(["panel-card-title"]).build());
@@ -435,15 +478,11 @@ fn build_settings_page(
     upd_card.append(version_label);
     upd_card.append(update_status);
     upd_card.append(backup_label);
-
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    row.append(check_btn);
-    row.append(update_btn);
-    row.append(open_backups_btn);
+    row.append(check_btn); row.append(update_btn); row.append(open_backups_btn);
     upd_card.append(&row);
     box_.append(&upd_card);
 
-    // update handlers
     {
         let state_c = state.clone();
         let status_c = update_status.clone();
@@ -475,7 +514,6 @@ fn build_settings_page(
                     };
                     status_cc.set_label(&msg);
                     update_btn_cc.set_sensitive(res.supported && res.has_update);
-                    if res.has_update { toast_cc.add_toast(adw::Toast::new(&i18n::t(&lang, "update_available"))); }
                 }
             });
         });
@@ -542,7 +580,6 @@ fn build_about_page(state: &Rc<RefCell<State>>) -> gtk::Widget {
     box_.set_margin_top(24); box_.set_margin_bottom(24); box_.set_margin_start(24); box_.set_margin_end(24);
     box_.append(&gtk::Label::builder().label(i18n::t(&lang, "about_title")).xalign(0.0).css_classes(["panel-page-title"]).build());
     box_.append(&gtk::Label::builder().label(i18n::t(&lang, "about_desc")).xalign(0.0).wrap(true).css_classes(["panel-page-desc"]).build());
-
     let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
     card.add_css_class("panel-card");
     card.append(&gtk::Label::builder().label(i18n::t(&lang, "app_title")).xalign(0.0).css_classes(["panel-card-title"]).build());
@@ -551,6 +588,5 @@ fn build_about_page(state: &Rc<RefCell<State>>) -> gtk::Widget {
     link.set_halign(gtk::Align::Start);
     card.append(&link);
     box_.append(&card);
-
     make_scrolled(&box_).upcast()
 }

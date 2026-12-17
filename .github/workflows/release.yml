@@ -37,7 +37,12 @@ jobs:
   linux-binary:
     name: linux-binary
     runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
     steps:
+      - name: Install deps
+        run: |
+          pacman -Syu --noconfirm --needed git bash ca-certificates tar xz pkgconf gtk4 libadwaita vte4 rust
       - name: Checkout
         run: |
           set -eu
@@ -45,11 +50,6 @@ jobs:
           git remote add origin "https://github.com/${{ github.repository }}.git"
           git fetch --depth 1 origin "${{ github.ref }}"
           git checkout -f FETCH_HEAD
-      - name: Install deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            cargo rustc pkg-config libgtk-4-dev libadwaita-1-dev libvte-2.91-gtk4-dev
       - name: Build
         run: |
           set -eu
