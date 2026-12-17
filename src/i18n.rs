@@ -204,6 +204,31 @@ fn en_map() -> HashMap<&'static str, &'static str> {
     m.insert("action_wallpaper-engine_desc", "Downloads the linux-wallpaperengine-kde portable build, installs it to ~/.local/share, checks Steam assets, and configures the Noctalia W Engine plugin.");
     m.insert("action_sudo-pwfeedback_title", "Show asterisks when typing sudo password");
     m.insert("action_sudo-pwfeedback_desc", "Adds 'Defaults pwfeedback' in /etc/sudoers.d/pwfeedback to show * while typing the sudo password.");
+    m.insert("app_subtitle", "System tools in one place");
+    m.insert("nav_overview", "Overview");
+    m.insert("nav_actions", "Actions");
+    m.insert("nav_terminal", "Terminal");
+    m.insert("nav_settings", "Settings");
+    m.insert("nav_about", "About");
+    m.insert("main_menu", "NAVIGATION");
+    m.insert("ready", "Ready");
+    m.insert("run_action", "Run");
+    m.insert("hero_chip_real", "Real system actions");
+    m.insert("hero_meta", "GTK4/libadwaita interface with integrated terminal and real scripts.");
+    m.insert("copied", "Copied to clipboard.");
+    m.insert("project_page", "Project page");
+    m.insert("about_long_desc", "A graphical panel to run common system actions with transparency, integrated terminal, and updates.");
+    m.insert("status_idle", "Waiting for an action.");
+    m.insert("status_done", "Completed successfully.");
+    m.insert("status_error_code", "Failed (code {code}).");
+    m.insert("terminal_idle", "No action running");
+    m.insert("terminal_idle_desc", "Select an action to see output here.");
+    m.insert("terminal_page_desc", "Follow output in real time and interact with the script when needed.");
+    m.insert("running_action", "Running: {name}");
+    m.insert("action_running", "An action is already running.");
+    m.insert("action_done", "Action completed.");
+    m.insert("action_failed", "Action failed.");
+    m.insert("language_changed_restart", "Language saved. Restart the app to fully apply.");
     m
 }
 
@@ -321,6 +346,31 @@ fn pt_map() -> HashMap<&'static str, &'static str> {
     m.insert("action_wallpaper-engine_desc", "Baixa o portable do linux-wallpaperengine-kde, instala em ~/.local/share, confere os assets da Steam e configura o plugin W Engine do Noctalia.");
     m.insert("action_sudo-pwfeedback_title", "Ativar asteriscos na senha do sudo");
     m.insert("action_sudo-pwfeedback_desc", "Adiciona 'Defaults pwfeedback' em /etc/sudoers.d/pwfeedback para mostrar * ao digitar a senha do sudo.");
+    m.insert("app_subtitle", "Ferramentas do sistema em um só lugar");
+    m.insert("nav_overview", "Visão geral");
+    m.insert("nav_actions", "Ações");
+    m.insert("nav_terminal", "Terminal");
+    m.insert("nav_settings", "Configurações");
+    m.insert("nav_about", "Sobre");
+    m.insert("main_menu", "NAVEGAÇÃO");
+    m.insert("ready", "Pronto");
+    m.insert("run_action", "Executar");
+    m.insert("hero_chip_real", "Ações reais do sistema");
+    m.insert("hero_meta", "Interface GTK4/libadwaita com terminal integrado e scripts reais.");
+    m.insert("copied", "Copiado para a área de transferência.");
+    m.insert("project_page", "Página do projeto");
+    m.insert("about_long_desc", "Painel gráfico para executar ações comuns do sistema com transparência, terminal integrado e atualizações.");
+    m.insert("status_idle", "Aguardando uma ação.");
+    m.insert("status_done", "Concluído com sucesso.");
+    m.insert("status_error_code", "Falhou (código {code}).");
+    m.insert("terminal_idle", "Nenhuma ação em execução");
+    m.insert("terminal_idle_desc", "Selecione uma ação para ver a saída aqui.");
+    m.insert("terminal_page_desc", "Acompanhe a saída em tempo real e interaja com o script quando necessário.");
+    m.insert("running_action", "Executando: {name}");
+    m.insert("action_running", "Já existe uma ação em execução.");
+    m.insert("action_done", "Ação concluída.");
+    m.insert("action_failed", "A ação falhou.");
+    m.insert("language_changed_restart", "Idioma salvo. Reinicie o app para aplicar completamente.");
     m
 }
 

@@ -18,10 +18,23 @@ window {
   color: @panel_fg;
 }
 
+.panel-page-title {
+  font-size: 20px;
+  font-weight: 760;
+  color: @panel_fg;
+}
+
+.panel-page-desc {
+  color: alpha(@panel_fg, 0.62);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 /* ---- Sidebar ---------------------------------------------------------- */
 
 .panel-sidebar {
-  background-color: alpha(@panel_fg, 0.015);
+  background-color: alpha(@panel_bg, 0.82);
+  border-right: 1px solid alpha(@panel_fg, 0.08);
 }
 
 .panel-brand {
@@ -100,9 +113,10 @@ window {
 }
 
 .panel-side-card {
-  background-color: alpha(@panel_fg, 0.025);
-  border: 1px solid alpha(@panel_fg, 0.07);
+  background-color: alpha(@panel_card_bg, 0.72);
+  border: 1px solid alpha(@panel_fg, 0.10);
   border-radius: 12px;
+  padding: 14px;
 }
 
 .panel-online-dot {
@@ -128,9 +142,11 @@ window {
 /* ---- Hero ------------------------------------------------------------- */
 
 .panel-hero {
-  background-color: alpha(@panel_accent, 0.055);
-  border: 1px solid alpha(@panel_accent, 0.14);
-  border-radius: 18px;
+  background-color: alpha(@panel_card_bg, 0.92);
+  border: 1px solid alpha(@panel_accent, 0.18);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 8px 28px alpha(black, 0.10);
 }
 
 .panel-eyebrow {
@@ -148,13 +164,13 @@ window {
 }
 
 .panel-hero-desc {
-  color: alpha(@panel_fg, 0.64);
+  color: alpha(@panel_fg, 0.72);
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .panel-hero-meta {
-  color: alpha(@panel_fg, 0.50);
+  color: alpha(@panel_fg, 0.58);
   font-size: 11px;
   font-weight: 500;
 }
@@ -197,11 +213,12 @@ window {
 /* ---- Stats ------------------------------------------------------------ */
 
 .panel-stat {
-  background-color: @panel_surface;
-  border: 1px solid alpha(@panel_fg, 0.08);
+  background-color: alpha(@panel_card_bg, 0.94);
+  border: 1px solid alpha(@panel_fg, 0.10);
   border-radius: 14px;
-  padding: 0 14px 0 12px;
+  padding: 14px 16px;
   min-height: 72px;
+  box-shadow: 0 2px 10px alpha(black, 0.06);
 }
 
 .panel-stat-icon {
@@ -238,11 +255,14 @@ window {
 /* ---- Action rows / cards --------------------------------------------- */
 
 .panel-quick {
-  background-color: @panel_surface;
-  border: 1px solid alpha(@panel_fg, 0.08);
+  background-color: alpha(@panel_card_bg, 0.94);
+  border: 1px solid alpha(@panel_fg, 0.10);
   border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 2px 10px alpha(black, 0.06);
   transition: background-color var(--duration-fast) var(--ease-out),
-              border-color var(--duration-fast) var(--ease-out);
+              border-color var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .panel-quick:hover {
@@ -251,11 +271,12 @@ window {
 }
 
 .panel-action-card {
-  background-color: @panel_surface;
-  border: 1px solid alpha(@panel_fg, 0.08);
+  background-color: alpha(@panel_card_bg, 0.94);
+  border: 1px solid alpha(@panel_fg, 0.10);
   border-radius: var(--panel-radius);
   color: @panel_fg;
   padding: 0;
+  box-shadow: 0 2px 10px alpha(black, 0.06);
   transition: background-color var(--duration-fast) var(--ease-out),
               border-color var(--duration-fast) var(--ease-out),
               box-shadow var(--duration-fast) var(--ease-out);
@@ -361,9 +382,10 @@ window {
 /* ---- Terminal --------------------------------------------------------- */
 
 .panel-terminal {
-  background-color: @panel_view_bg;
-  border: 1px solid alpha(@panel_fg, 0.10);
+  background-color: alpha(@panel_view_bg, 0.96);
+  border: 1px solid alpha(@panel_fg, 0.12);
   border-radius: var(--panel-radius);
+  box-shadow: 0 4px 18px alpha(black, 0.10);
 }
 
 .panel-terminal-header {
@@ -487,9 +509,10 @@ entry:focus-visible {
 /* ---- Settings --------------------------------------------------------- */
 
 .panel-settings-card {
-  background-color: @panel_surface;
-  border: 1px solid alpha(@panel_fg, 0.08);
+  background-color: alpha(@panel_card_bg, 0.94);
+  border: 1px solid alpha(@panel_fg, 0.10);
   border-radius: var(--panel-radius);
+  box-shadow: 0 2px 10px alpha(black, 0.06);
 }
 
 .panel-settings-card:hover {
