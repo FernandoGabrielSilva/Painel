@@ -239,7 +239,7 @@ def _fetch_latest_release() -> dict:
     with urllib.request.urlopen(req, timeout=15) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     if not isinstance(data, dict):
-        raise RuntimeError("resposta inválida da API de releases")
+        raise TypeError("resposta inválida da API de releases")
     return data
 
 
