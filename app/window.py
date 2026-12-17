@@ -1236,9 +1236,10 @@ class PanelWindow(Adw.ApplicationWindow):
             self._update_status_value.remove_css_class(cls)
         if result.has_update:
             self._update_status_value.add_css_class("panel-status-line-running")
-            self._update_now_btn.set_sensitive(True)
+            self._update_now_btn.set_sensitive(bool(result.supported))
         else:
-            self._update_status_value.add_css_class("panel-status-line-ok" if result.supported and not result.error else "panel-status-line-error")
+            is_ok = (not result.error) and (result.supported or result.message_key in {"update_no_git", "update_up_to_date"})
+            self._update_status_value.add_css_class("panel-status-line-ok" if is_ok else "panel-status-line-error")
             self._update_now_btn.set_sensitive(False)
         self._version_label.set_label(self._t("version_label", version=current_version()))
         return False

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -128,11 +131,77 @@ def restore_backup(backup_path: Path, root: Path | None = None) -> None:
                 shutil.copy2(item, target)
 
 
+GITHUB_REPO = "FernandoGabrielSilva/Painel"
+
+
+def _version_tuple(value: str) -> tuple[int, ...]:
+    parts = []
+    for piece in value.strip().lstrip("v").split("."):
+        digits = ""
+        for ch in piece:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        if digits:
+            parts.append(int(digits))
+    return tuple(parts) if parts else (0,)
+
+
+def _latest_release_version() -> str:
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "Painel-Updater",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    tag = data.get("tag_name") or data.get("name") or ""
+    if not isinstance(tag, str):
+        return ""
+    return tag.strip()
+
+
 def check_for_updates(root: Path | None = None) -> UpdateCheckResult:
     root = root or project_root()
     local_version = current_version(root)
     if not is_git_repo(root):
-        return UpdateCheckResult(False, False, local=local_version, message_key="update_no_git")
+        try:
+            latest = _latest_release_version()
+        except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+            return UpdateCheckResult(
+                False,
+                False,
+                local=local_version,
+                message_key="update_check_failed",
+                error=str(exc),
+            )
+        if not latest:
+            return UpdateCheckResult(
+                False,
+                False,
+                local=local_version,
+                message_key="update_check_failed",
+                error="release não encontrada",
+            )
+        if _version_tuple(latest) > _version_tuple(local_version):
+            return UpdateCheckResult(
+                False,
+                True,
+                local=local_version,
+                remote=latest.lstrip("v"),
+                message_key="update_available_release",
+            )
+        return UpdateCheckResult(
+            False,
+            False,
+            local=local_version,
+            remote=latest.lstrip("v"),
+            message_key="update_up_to_date",
+        )
 
     remote = _remote_name(root)
     if not remote:
