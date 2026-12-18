@@ -15,11 +15,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           set -eu
+          rm -rf .git || true
           git init .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git fetch --depth 1 origin "${{ github.ref }}"
+          git config --global --add safe.directory '*'
+          git remote add origin "https://github.com/${REPO}.git"
+          if ! git fetch --depth 1 origin "${REF}"; then
+            git fetch --depth 1 origin "${SHA}"
+          fi
           git checkout -f FETCH_HEAD
       - name: Build source archive
         run: |
@@ -44,11 +52,19 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git bash ca-certificates tar xz pkgconf gtk4 libadwaita vte4 rust
       - name: Checkout
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           set -eu
+          rm -rf .git || true
           git init .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git fetch --depth 1 origin "${{ github.ref }}"
+          git config --global --add safe.directory '*'
+          git remote add origin "https://github.com/${REPO}.git"
+          if ! git fetch --depth 1 origin "${REF}"; then
+            git fetch --depth 1 origin "${SHA}"
+          fi
           git checkout -f FETCH_HEAD
       - name: Build
         run: |

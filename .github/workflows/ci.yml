@@ -54,6 +54,30 @@ jobs:
           fi
           git config --global --add safe.directory '*'
 
+      - name: Ensure modern Rust
+        run: |
+          set -eu
+          need_rustup=0
+          if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
+            need_rustup=1
+          else
+            rv=$(rustc --version | awk '{print $2}')
+            major=$(echo "$rv" | cut -d. -f1)
+            minor=$(echo "$rv" | cut -d. -f2)
+            if [ "${major:-0}" -eq 1 ] && [ "${minor:-0}" -lt 74 ]; then
+              need_rustup=1
+            fi
+          fi
+          if [ "$need_rustup" -eq 1 ]; then
+            echo "Installing rustup toolchain..."
+            export RUSTUP_INIT_SKIP_PATH_CHECK=yes
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH" || true
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo --version
+          rustc --version
+
       - name: Install ShellCheck
         run: |
           set -eu
