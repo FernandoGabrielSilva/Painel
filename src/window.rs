@@ -88,7 +88,7 @@ impl PanelWindow {
         text_view.add_css_class("panel-terminal-view");
         let buffer = text_view.buffer();
         buffer.set_text(&i18n::t(&lang0, "terminal_ready"));
-        let term_scrolled = gtk::ScrolledWindow::builder().child(&text_view).vexpand(true).hexpand(true).min_content_height(260).build();
+        let term_scrolled = gtk::ScrolledWindow::builder().child(&text_view).vexpand(true).hexpand(true).min_content_height(420).build();
         term_scrolled.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
 
         let update_status = gtk::Label::builder().label(i18n::t(&lang0, "update_not_checked")).xalign(0.0).wrap(true).css_classes(["panel-card-meta"]).build();
@@ -171,7 +171,8 @@ impl PanelWindow {
         side_card.append(&side_buttons);
         sidebar.append(&side_card);
 
-        let sidebar_scroll = gtk::ScrolledWindow::builder().child(&sidebar).hscrollbar_policy(gtk::PolicyType::Never).min_content_width(280).build();
+        let sidebar_scroll = gtk::ScrolledWindow::builder().child(&sidebar).hscrollbar_policy(gtk::PolicyType::Never).min_content_width(260).build();
+        sidebar_scroll.set_width_request(260);
 
         // pages
         let overview = build_overview(&state, &stack, &runner, &term_title, &term_desc, &status_label, &stop_btn, &entry, &send_btn, &buffer, &term_scrolled, &toast_overlay);
@@ -280,7 +281,7 @@ impl PanelWindow {
 
 fn page_box() -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 24);
-    b.set_margin_top(28); b.set_margin_bottom(36); b.set_margin_start(28); b.set_margin_end(28);
+    b.set_margin_top(32); b.set_margin_bottom(40); b.set_margin_start(32); b.set_margin_end(32);
     b
 }
 

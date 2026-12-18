@@ -5,9 +5,9 @@
  */
 
 :root {
-  --panel-gap: 20px;
-  --panel-radius: 14px;
-  --panel-radius-sm: 10px;
+  --panel-gap: 24px;
+  --panel-radius: 16px;
+  --panel-radius-sm: 12px;
   --duration-fast: 140ms;
   --duration-base: 220ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -50,17 +50,17 @@ stack > * {
 }
 
 .panel-brand {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: 0.10em;
+  letter-spacing: 0.08em;
   color: @panel_fg;
 }
 
 .panel-brand-sub {
-  color: alpha(@panel_fg, 0.46);
-  font-size: 10px;
+  color: alpha(@panel_fg, 0.52);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
 }
 
 .panel-logo {
@@ -83,11 +83,11 @@ stack > * {
 .panel-nav {
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 10px;
-  color: alpha(@panel_fg, 0.72);
+  border-radius: 12px;
+  color: alpha(@panel_fg, 0.78);
   font-weight: 500;
   padding: 0;
-  min-height: 38px;
+  min-height: 44px;
   transition: background-color var(--duration-fast) var(--ease-out),
               color var(--duration-fast) var(--ease-out),
               border-color var(--duration-fast) var(--ease-out);
@@ -169,16 +169,16 @@ stack > * {
 }
 
 .panel-hero-title {
-  font-size: 26px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+  font-size: 34px;
+  font-weight: 780;
+  letter-spacing: -0.02em;
   color: @panel_fg;
 }
 
 .panel-hero-desc {
-  color: alpha(@panel_fg, 0.72);
-  font-size: 13px;
-  line-height: 1.5;
+  color: alpha(@panel_fg, 0.74);
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .panel-hero-meta {
@@ -212,14 +212,15 @@ stack > * {
 /* ---- Seções ----------------------------------------------------------- */
 
 .panel-section-title {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 750;
   color: @panel_fg;
 }
 
 .panel-section-desc {
-  color: alpha(@panel_fg, 0.54);
-  font-size: 12px;
+  color: alpha(@panel_fg, 0.60);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 /* ---- Stats ------------------------------------------------------------ */
@@ -227,9 +228,9 @@ stack > * {
 .panel-stat {
   background-color: @panel_card_bg;
   border: 1px solid alpha(@panel_fg, 0.10);
-  border-radius: 14px;
-  padding: 14px 16px;
-  min-height: 72px;
+  border-radius: 16px;
+  padding: 18px 20px;
+  min-height: 96px;
 }
 
 .panel-stat-icon {
@@ -268,8 +269,8 @@ stack > * {
 .panel-quick {
   background-color: @panel_card_bg;
   border: 1px solid alpha(@panel_fg, 0.10);
-  border-radius: 14px;
-  padding: 14px 16px;
+  border-radius: 16px;
+  padding: 18px 20px;
   transition: background-color var(--duration-fast) var(--ease-out),
               border-color var(--duration-fast) var(--ease-out);
 }
@@ -316,20 +317,20 @@ stack > * {
 }
 
 .panel-card-title {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 680;
   color: @panel_fg;
 }
 
 .panel-card-desc {
-  color: alpha(@panel_fg, 0.58);
-  font-size: 12px;
-  line-height: 1.45;
+  color: alpha(@panel_fg, 0.66);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .panel-card-meta {
-  color: alpha(@panel_fg, 0.44);
-  font-size: 11px;
+  color: alpha(@panel_fg, 0.56);
+  font-size: 12px;
   font-weight: 500;
 }
 
