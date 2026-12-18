@@ -107,7 +107,7 @@ jobs:
           Priority: optional
           Architecture: amd64
           Maintainer: Fernando Gabriel Silva
-          Depends: libgtk-4-1, libadwaita-1-0, libvte-2.91-gtk4-0
+          Depends: libgtk-4-1, libadwaita-1-0
           Description: GTK4/libadwaita system tools panel
           EOF
           sed -i 's/^          //' build/deb/DEBIAN/control
@@ -172,8 +172,8 @@ jobs:
         run: |
           set -eu
           VERSION="${GITHUB_REF_NAME#v}"
-          mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS} buildroot
-          tar -xzf "dist/painel-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" -C buildroot
+          mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS} buildroot pkgsrc
+          tar -xzf "dist/painel-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" -C pkgsrc
           cat > rpmbuild/SPECS/painel.spec <<EOF
           Name:           painel
           Version:        ${VERSION}
@@ -181,14 +181,14 @@ jobs:
           Summary:        GTK4/libadwaita system tools panel
           License:        MIT
           BuildArch:      x86_64
-          Requires:       gtk4 libadwaita vte291-gtk4
+          Requires:       gtk4 libadwaita
 
           %description
           GTK4/libadwaita system tools panel.
 
           %install
           mkdir -p %{buildroot}
-          cp -a ${PWD}/buildroot/. %{buildroot}/
+          cp -a ${PWD}/pkgsrc/. %{buildroot}/
 
           %files
           /usr/bin/painel
