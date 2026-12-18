@@ -1,96 +1,97 @@
-/* Painel — redesign sólido, paleta fixa (sem transparência/wallpaper). */
+/* Painel — tema opaco. Cores vêm dos @panel_* definidos em src/theme.rs. */
 
-:root {
-  --radius: 16px;
-  --radius-sm: 12px;
-  --gap: 24px;
-  --t-fast: 150ms;
-  --t-base: 220ms;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-window, .background, toolbarview, navigation-split-view, stack, stack > * {
+window, .background, stack, stack > *, scrolledwindow {
   background-color: @panel_bg;
   color: @panel_fg;
 }
 
 headerbar, headerbar.flat {
-  background: @panel_bg;
+  background-color: @panel_bg;
   color: @panel_fg;
   border-bottom: 1px solid @panel_border;
   box-shadow: none;
 }
 
-.panel-sidebar {
+/* Sidebar compacta: rail de 168px com ícone + rótulo legível. */
+.panel-sidebar, .panel-sidebar-scroll {
   background-color: @panel_sidebar_bg;
-  border-right: 1px solid @panel_border;
-}
-
-.panel-brand {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
   color: @panel_fg;
 }
-.panel-brand-sub {
-  color: @panel_muted;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-}
+.panel-sidebar-scroll { border-right: 1px solid @panel_border; }
+
 .panel-logo {
   background-color: @panel_card_alt;
   color: @panel_accent;
   border: 1px solid @panel_border;
-  border-radius: 14px;
-  min-width: 40px;
-  min-height: 40px;
+  border-radius: 12px;
+  min-width: 36px;
+  min-height: 36px;
+}
+.panel-brand {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: @panel_fg;
+}
+.panel-brand-sub {
+  color: @panel_muted;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
 }
 .panel-side-label {
   color: @panel_muted;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
 }
 
 .panel-nav {
-  background: transparent;
+  background-color: @panel_sidebar_bg;
   border: 1px solid transparent;
-  border-radius: 12px;
-  color: #D8CCC4;
-  min-height: 40px;
+  border-radius: 10px;
+  color: @panel_fg_soft;
+  min-height: 38px;
   padding: 0;
-  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
 .panel-nav:hover {
   background-color: @panel_card_bg;
   color: @panel_fg;
 }
-.panel-nav:checked, .panel-nav-active {
-  background-color: @panel_card_alt;
-  border-color: alpha(@panel_accent, 0.35);
-  color: @panel_accent;
-  font-weight: 650;
+.panel-nav:focus, .panel-nav:focus-visible {
+  border-color: @panel_accent;
+  color: @panel_fg;
 }
+.panel-nav-active {
+  background-color: @panel_card_alt;
+  border-color: @panel_hover;
+  color: @panel_accent;
+}
+.panel-nav-label { font-size: 13px; font-weight: 600; }
 .panel-nav-icon { color: inherit; }
-.panel-nav-chevron { opacity: 0; color: @panel_accent; }
-.panel-nav-active .panel-nav-chevron { opacity: 0.9; }
+.panel-nav:disabled { color: @panel_muted; }
 
 .panel-side-card {
   background-color: @panel_card_bg;
   border: 1px solid @panel_border;
-  border-radius: 14px;
-  padding: 16px;
+  border-radius: 12px;
+  padding: 12px;
 }
 .panel-online-dot {
   background-color: @panel_success;
   border-radius: 999px;
   min-width: 8px;
   min-height: 8px;
-  margin-top: 5px;
+  margin-top: 4px;
 }
-.panel-online-label { color: @panel_fg; font-size: 13px; font-weight: 600; }
-.panel-theme-meta { color: @panel_muted; font-size: 12px; line-height: 1.4; }
+.panel-online-label { color: @panel_fg; font-size: 12px; font-weight: 600; }
+.panel-theme-meta { color: @panel_muted; font-size: 11px; line-height: 1.4; }
+.panel-side-quick {
+  min-width: 40px;
+  min-height: 36px;
+  border-radius: 10px;
+}
 
 /* Hero */
 .panel-hero {
@@ -116,18 +117,18 @@ headerbar, headerbar.flat {
   font-size: 15px;
   line-height: 1.6;
 }
-.panel-hero-meta { color: #C7B8AE; font-size: 13px; }
+.panel-hero-meta { color: @panel_fg_soft; font-size: 13px; }
 .panel-chip {
   color: @panel_accent;
-  background-color: #3A2D27;
-  border: 1px solid alpha(@panel_accent, 0.25);
+  background-color: @panel_hover;
+  border: 1px solid @panel_border;
   border-radius: 999px;
   padding: 6px 12px;
   font-size: 12px;
   font-weight: 650;
 }
 .panel-hero-icon-wrap {
-  background-color: #332823;
+  background-color: @panel_surface_raised;
   border: 1px solid @panel_border;
   border-radius: 20px;
   min-width: 120px;
@@ -135,10 +136,10 @@ headerbar, headerbar.flat {
 }
 .panel-hero-art { color: @panel_accent; }
 
-/* Sections / cards */
+/* Seções e cartões */
 .panel-section-title, .panel-page-title {
   font-size: 22px;
-  font-weight: 760;
+  font-weight: 750;
   color: @panel_fg;
 }
 .panel-section-desc, .panel-page-desc {
@@ -155,12 +156,12 @@ headerbar, headerbar.flat {
 .panel-quick { padding: 18px 20px; }
 .panel-quick:hover, .panel-action-card:hover {
   background-color: @panel_card_alt;
-  border-color: alpha(@panel_accent, 0.30);
+  border-color: @panel_hover;
 }
 .panel-stat-icon, .panel-card-icon {
-  background-color: #3A2D27;
+  background-color: @panel_hover;
   color: @panel_accent;
-  border: 1px solid alpha(@panel_accent, 0.18);
+  border: 1px solid @panel_border;
   border-radius: 14px;
   min-width: 48px;
   min-height: 48px;
@@ -172,12 +173,12 @@ headerbar, headerbar.flat {
 
 .panel-card-title { font-size: 16px; font-weight: 700; color: @panel_fg; }
 .panel-card-desc { color: @panel_muted; font-size: 13px; line-height: 1.55; }
-.panel-card-meta { color: #BDAEA4; font-size: 12px; font-weight: 500; }
+.panel-card-meta { color: @panel_muted_soft; font-size: 12px; font-weight: 500; }
 .panel-cta { color: @panel_accent; font-size: 13px; font-weight: 700; }
 .panel-pill {
   color: @panel_warning;
-  background-color: #3A2E24;
-  border: 1px solid alpha(@panel_warning, 0.25);
+  background-color: @panel_warning_bg;
+  border: 1px solid @panel_border;
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 10px;
@@ -189,42 +190,42 @@ headerbar, headerbar.flat {
 .panel-status-line-running { color: @panel_accent; }
 
 /* Terminal */
-.panel-terminal {
+.panel-terminal, .panel-terminal-scroll {
   background-color: @panel_view_bg;
   border: 1px solid @panel_border;
   border-radius: 18px;
 }
 .panel-terminal-header {
-  background-color: #1D1816;
+  background-color: @panel_surface_sunken;
   border-bottom: 1px solid @panel_border;
 }
 .panel-terminal-title { color: @panel_muted; font-size: 13px; font-weight: 600; }
 .panel-term-dot { border-radius: 999px; min-width: 10px; min-height: 10px; }
-.panel-term-dot-red { background-color: #D36A5E; }
-.panel-term-dot-yellow { background-color: #D8B06A; }
-.panel-term-dot-green { background-color: #7DBA7A; }
+.panel-term-dot-red { background-color: @panel_term_red; }
+.panel-term-dot-yellow { background-color: @panel_term_yellow; }
+.panel-term-dot-green { background-color: @panel_term_green; }
 .panel-terminal-view, textview.panel-terminal-view, textview.panel-terminal-view text {
   background-color: @panel_view_bg;
-  color: #F0E8E2;
+  color: @panel_term_fg;
   font-family: "JetBrains Mono", "Fira Code", "Source Code Pro", monospace;
   font-size: 13px;
 }
 .panel-terminal-input {
-  background-color: #1A1614;
+  background-color: @panel_surface_sunken;
   border-top: 1px solid @panel_border;
 }
 .panel-prompt { color: @panel_accent; font-size: 14px; font-weight: 700; }
 .panel-entry {
-  background-color: #221D1B;
+  background-color: @panel_card_bg;
   color: @panel_fg;
   border: 1px solid @panel_border;
   border-radius: 10px;
   min-height: 38px;
   padding: 0 12px;
 }
-.panel-entry:focus { border-color: alpha(@panel_accent, 0.55); }
+.panel-entry:focus { border-color: @panel_accent; }
 
-/* Buttons */
+/* Botões */
 button.suggested-action, .panel-run-btn {
   background-color: @panel_accent;
   color: @panel_on_accent;
@@ -233,14 +234,15 @@ button.suggested-action, .panel-run-btn {
   font-weight: 700;
   min-height: 36px;
   padding: 4px 16px;
+  transition: background-color 150ms ease-out;
 }
-button.suggested-action:hover, .panel-run-btn:hover {
-  background-color: #F0B08F;
-}
+button.suggested-action:hover, .panel-run-btn:hover { background-color: @panel_accent_hover; }
+button.suggested-action:focus, .panel-run-btn:focus { border-color: @panel_fg; }
 button.flat { color: @panel_muted; }
 button.flat:hover { color: @panel_fg; background-color: @panel_card_alt; }
+button:disabled { color: @panel_muted; }
 
-/* Status bar */
+/* Barra de status */
 .panel-statusbar {
   background-color: @panel_sidebar_bg;
   border-top: 1px solid @panel_border;
@@ -249,33 +251,30 @@ button.flat:hover { color: @panel_fg; background-color: @panel_card_alt; }
   padding: 8px 14px;
 }
 .panel-mode {
-  background-color: #3A2D27;
+  background-color: @panel_hover;
   color: @panel_accent;
-  border: 1px solid alpha(@panel_accent, 0.22);
+  border: 1px solid @panel_border;
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 11px;
   font-weight: 700;
 }
 
-/* Inputs / dropdowns */
+/* Seletores e menus */
 dropdown, combobox, button.combo {
-  background-color: #221D1B;
+  background-color: @panel_card_bg;
   color: @panel_fg;
   border: 1px solid @panel_border;
   border-radius: 10px;
   min-height: 40px;
 }
-dropdown:hover { border-color: alpha(@panel_accent, 0.45); }
+dropdown:hover { border-color: @panel_accent; }
 popover, popover.background, popover > contents {
-  background-color: #241F1D;
+  background-color: @panel_card_bg;
   color: @panel_fg;
   border: 1px solid @panel_border;
 }
 popover listview row:selected, popover modelbutton:hover {
-  background-color: #3A2D27;
+  background-color: @panel_hover;
   color: @panel_accent;
 }
-
-/* Scrolled areas */
-scrolledwindow { background-color: transparent; }

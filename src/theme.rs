@@ -83,7 +83,18 @@ fn css_definitions(colors: &SystemColors) -> String {
 @define-color panel_warning #E6B07A;\n\
 @define-color panel_success #8FBF8A;\n\
 @define-color panel_view_bg #120F0D;\n\
-@define-color panel_view_fg #F5EDE7;\n"
+@define-color panel_view_fg #F5EDE7;\n\
+@define-color panel_surface_sunken #1A1614;\n\
+@define-color panel_surface_raised #332823;\n\
+@define-color panel_hover #3A2D27;\n\
+@define-color panel_accent_hover #F0B08F;\n\
+@define-color panel_fg_soft #C7B8AE;\n\
+@define-color panel_muted_soft #BDAEA4;\n\
+@define-color panel_term_fg #F0E8E2;\n\
+@define-color panel_term_red #D36A5E;\n\
+@define-color panel_term_yellow #D8B06A;\n\
+@define-color panel_term_green #7DBA7A;\n\
+@define-color panel_warning_bg #3A2E24;\n"
     )
 }
 

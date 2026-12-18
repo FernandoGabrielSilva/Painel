@@ -1,11 +1,24 @@
-# Skills Combinadas de Animação — Painel
+# Skills Combinadas de Design — Painel
 
-Fluxo: `ui-styling` → `ui-ux-pro-max` → `ui-visual-composition`.
+Fluxo usado: `ui-styling` → `ui-ux-pro-max` → `ui-visual-composition`. `unslop`, `editing-skill`,
+`hallmark`, `impeccable`, `ponytail` e `modern-web-guidance` revisam o resultado.
 
-Aplicado neste projeto:
+## Aplicação no projeto
 
-- **ui-styling**: `Adw.NavigationSplitView`, `Gtk.Stack` com três páginas, cards `panel-action-card` em `Gtk.FlowBox` responsivo, badges `ADMIN`, estados loading/vazio/erro/sucesso, terminal acessível e contraste vindo do tema do sistema.
-- **ui-ux-pro-max**: feedback imediato ao executar (spinner, status, pill e abertura automática do terminal), transição slide de 220ms entre páginas, hover de 150ms, toasts e saída ANSI com significado semântico; sem animações decorativas.
-- **ui-visual-composition**: tokens em `app/theme.css` (`--duration-fast`, `--duration-base`, `--ease-out`, `--panel-gap`, `--panel-radius`) e paleta inteiramente dinâmica via `@panel_*` definidos por `app/theme.py` a partir de Noctalia/GTK/Adwaita; hierarquia: sidebar → hero → ações → terminal → status.
+- **ui-styling**: componentes GTK reutilizados (`GtkStack`, `GtkScrolledWindow`, `GtkDropdown`),
+  cartões com uma só classe visual, estados de hover/foco/seleção/desabilitado, terminal e status
+  com cores semânticas. Sem `window.alert/confirm/prompt` e sem biblioteca de UI paralela.
+- **ui-ux-pro-max**: transição de 220ms entre páginas, feedback imediato nas ações, hover de 150ms,
+  toasts e saída ANSI com significado. Nenhuma animação decorativa. Movimento reduzido não é
+  declarado em CSS porque o alvo mínimo é GTK 4.8 (media queries exigem 4.20).
+- **ui-visual-composition**: cores centralizadas como `@panel_*` em `src/theme.rs`; escala fixa de
+  superfícies, bordas e texto em `app/theme.css`; hierarquia sidebar → hero → ações → terminal;
+  rail compacto de 168px com `hexpand = false` para não dividir a janela com o conteúdo.
 
-Padrões visuais novos devem entrar em `docs/design-system.md` antes de serem espalhados pela interface.
+## Regras para mudanças visuais
+
+1. Mude `src/theme.rs` para cor nova; mude `app/theme.css` para forma/espaçamento.
+2. Não use `var()` nem `@media` em CSS: o projeto suporta GTK 4.8.
+3. Todo componente novo reusa `.panel-*` existente ou recebe uma classe única documentada em
+   `docs/design-system.md`.
+4. Verifique com `cargo build --release` e captura da janela; confirme páginas, menus e foco.

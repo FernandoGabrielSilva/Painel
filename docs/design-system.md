@@ -1,51 +1,64 @@
 # Design System — Painel System Tools
 
-## Princípio central
+## Base atual
 
-**Nenhuma cor de destaque é fixa.** Toda cor de interface vem do tema ativo do sistema: Noctalia → GTK → Adwaita → fallback. O app nunca força esquema claro/escuro (`Adw.StyleManager` segue o sistema).
+A interface é Rust (`gtk4` + `libadwaita`), construída em `src/window.rs`. Não há componentes Web,
+React ou Python. `app/theme.css` é a única folha de estilo da aplicação; `src/theme.rs` injeta as
+cores antes dela com `@define-color panel_*`.
 
-## Pipeline de cores (`app/theme.py`)
+## Paleta
 
-1. `SystemColors.detect()` (prioridade):
-   - `~/.config/gtk-4.0/noctalia.css` (gerado pelo Noctalia, inclusive paletas derivadas do wallpaper) — fonte primária.
-   - `~/.config/noctalia/colors.json` / `~/.cache/noctalia/colors.json`.
-   - paletas `custom` / `community` indicadas em `~/.config/noctalia/config.toml` e `~/.local/state/noctalia/settings.toml`.
-   - `Adw.StyleManager.accent-color-rgba` (Adwaita/GTK) como fallback.
-2. `ThemeManager` publica tokens via `@define-color panel_*`:
-   - `panel_accent`, `panel_on_accent`, `panel_error`, `panel_warning`, `panel_success` — resolvidos do Noctalia/Adwaita.
-   - `panel_bg`, `panel_surface`, `panel_surface_alt`, `panel_fg`, `panel_view_bg`, `panel_view_fg`, `panel_selected`, `panel_selected_fg` — aliases das cores nomeadas do GTK (acompanham Noctalia/GNOME/KDE e claro/escuro).
-   - `fg`/`view_fg` também vão para o Python para as tags ANSI do terminal.
-3. Atualização ao vivo (sem reiniciar): sinais `notify::dark`, `notify::accent-color-rgba`, `notify::color-scheme` do `Adw.StyleManager` + `Gio.FileMonitor` nos diretórios do Noctalia/GTK, filtrado por arquivos relevantes e com debounce de 200ms (cobre reescrita atômica).
-
-## Tokens (`app/theme.css`)
+ fixa e opaca; nenhuma superfície usa transparência ou mostra o wallpaper.
 
 | Token | Valor |
 |---|---|
-| `--panel-gap` | `20px` |
-| `--panel-radius` | `16px` |
-| `--panel-radius-sm` | `10px` |
-| `--duration-fast` | `150ms` |
-| `--duration-base` | `220ms` |
-| `--ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` |
+| `panel_bg` | `#171311` |
+| `panel_sidebar_bg` | `#211B18` |
+| `panel_card_bg` | `#29211D` |
+| `panel_card_alt` | `#322720` |
+| `panel_accent` | `#E6A17F` |
+| `panel_fg` | `#F5EDE7` |
+| `panel_muted` | `#A99A90` |
+| `panel_border` | `#44362F` |
 
-Cores: apenas `@panel_*` / `alpha(@panel_*, …)`.
+Tokens derivados (`panel_hover`, `panel_surface_sunken`, `panel_term_*`, etc.) ficam em
+`src/theme.rs`. Cores semânticas: `panel_success`, `panel_warning`, `panel_error`.
 
-## Layout e componentes
+O acento segue Noctalia quando `~/.config/gtk-4.0/noctalia.css` define `accent_color`; sem isso,
+usa `#E6A17F`. O esquema claro/escuro não é forçado.
 
-- **Sidebar** (`Adw.NavigationSplitView`, 200–250px): marca `PAINEL / SYSTEM TOOLS`, navegação com ícone + rótulo + chevron discreto, item ativo em `@panel_accent`, hover suave, cartão de status com origem/modo do tema.
-- **Páginas** (`Gtk.Stack`): Visão geral, Ações, Terminal; transição slide 220ms.
-- **Visão geral**: hero compacto (eyebrow, título forte, descrição, chips, meta de tema) + indicadores discretos + acesso rápido às 2 ferramentas. Linguagem de “ferramenta de sistema”, não dashboard genérico.
-- **Cards de ação** (`Gtk.FlowBox`, 1–2 colunas): ícone em tile accent, título, meta, descrição, badge `ADMIN` (warning), status por ação (pronta/executando/sucesso/erro), spinner e CTA. Hover/borda accent, estado disabled durante execução.
-- **Terminal**: superfície `@panel_view_bg`/`@panel_view_fg`, header com dots e controles (minimizar/parar/copiar/limpar), fonte monoespaçada, prompt `$` em accent, entrada com foco accent, rolagem automática, ANSI mapeado para cores do tema (erro/aviso/sucesso/accent). Entrada real via PTY (sudo/senhas preservados).
-- **Status bar**: ícone + mensagem + pill de modo (`ocioso`, `executando`, `sucesso`, `erro N`) com cores semânticas do tema.
+## CSS
 
-## Estados
+GTK 4.8 é o alvo mínimo. Por isso o CSS usa `@panel_*` com `@define-color`, não `var()` (custom
+properties só existem no GTK 4.16+) e não `@media (prefers-reduced-motion)` (GTK 4.20+). Durações
+são literais curtas: 150ms para hover/foco, 220ms para troca de página.
 
-- **Loading**: ação ativa com spinner/CTA “Executando…”, demais desabilitadas, pill/status em execução, terminal aberto.
-- **Sucesso/erro**: status por card + status bar + toast; saída preservada no terminal.
-- **Vazio**: mensagem inicial no terminal.
-- **Tema**: troca de accent/modo reflete em até ~200ms sem reiniciar.
+## Layout
 
-## Acessibilidade e movimento
+- Janela: `AdwApplicationWindow`, 1180×760 por padrão. Sem `focus-out`, `hide-on-blur` ou atalho
+  de Print: perder foco não fecha nem oculta a janela.
+- Sidebar: rail de **168px** (`GtkScrolledWindow` com `width_request`/`min_content_width` e
+  `hexpand = false`). Este último é obrigatório: `GtkScrolledWindow` expande horizontalmente por
+  padrão e, sem ele, dividia a janela com o conteúdo.
+- Marca com logo ícone, separador, nav ícone + rótulo (`ellipsize`), item ativo com fundo elevado e
+  borda de acento, cartão de status fixo na base com dois atalhos em ícone.
+- Conteúdo: `GtkStack` com transição slide de 220ms; cabeçalho e status bar permanecem fixos.
+- Páginas: Visão geral (hero + stats + acesso rápido), Ações (cartões largos), Terminal (saída
+  expansível + entrada fixa), Configurações (idioma/atualizações), Sobre (cartão único).
 
-`:focus-visible` em accent; contraste herdado do tema (inclui `on_accent`); navegação por teclado; `@media (prefers-reduced-motion: reduce)` desativa transições.
+## Componentes e estados
+
+- Cartões: `.panel-stat`, `.panel-quick`, `.panel-action-card`, `.panel-settings-card` — mesma
+  superfície, borda e raio.
+- Botões: primário com `.suggested-action`/`.panel-run-btn`; secundário com `.flat`.
+- Estados: hover, foco (`border-color` de acento), desabilitado e selecionado tratados da mesma
+  forma em nav, cartões e botões. Terminal cobre idle, executando, sucesso e erro via
+  `.panel-status-line-*`.
+- Menus: `GtkDropdown`/`popover` com fundo opaco de cartão, borda visível e linha selecionada em
+  acento.
+
+## Verificação
+
+`cargo build --release` + execução da janela. Capturas por `grim` confirmaram: sidebar 168px com
+`#211B18`, conteúdo `#171311`, cards `#29211D`, terminal `#120F0D`, e janela ainda mapeada após
+perda de foco.

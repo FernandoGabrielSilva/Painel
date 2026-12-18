@@ -89,6 +89,7 @@ impl PanelWindow {
         let buffer = text_view.buffer();
         buffer.set_text(&i18n::t(&lang0, "terminal_ready"));
         let term_scrolled = gtk::ScrolledWindow::builder().child(&text_view).vexpand(true).hexpand(true).min_content_height(420).build();
+        term_scrolled.add_css_class("panel-terminal-scroll");
         term_scrolled.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
 
         let update_status = gtk::Label::builder().label(i18n::t(&lang0, "update_not_checked")).xalign(0.0).wrap(true).css_classes(["panel-card-meta"]).build();
@@ -101,26 +102,26 @@ impl PanelWindow {
         // Sidebar
         let sidebar = gtk::Box::new(gtk::Orientation::Vertical, 0);
         sidebar.add_css_class("panel-sidebar");
-        let brand = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        brand.set_margin_start(16); brand.set_margin_end(16); brand.set_margin_top(22); brand.set_margin_bottom(18);
+        let brand = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        brand.set_margin_start(12); brand.set_margin_end(12); brand.set_margin_top(18); brand.set_margin_bottom(14);
         let logo = gtk::Box::new(gtk::Orientation::Vertical, 0);
         logo.add_css_class("panel-logo");
         logo.set_valign(gtk::Align::Center);
         logo.append(&gtk::Image::from_icon_name("applications-system-symbolic"));
         let brand_text = gtk::Box::new(gtk::Orientation::Vertical, 2);
         brand_text.set_valign(gtk::Align::Center);
-        brand_text.append(&gtk::Label::builder().label("PAINEL").xalign(0.0).css_classes(["panel-brand"]).build());
-        brand_text.append(&gtk::Label::builder().label("SYSTEM TOOLS").xalign(0.0).css_classes(["panel-brand-sub"]).build());
+        brand_text.append(&gtk::Label::builder().label("PAINEL").xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["panel-brand"]).build());
+        brand_text.append(&gtk::Label::builder().label("SYSTEM TOOLS").xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["panel-brand-sub"]).build());
         brand.append(&logo); brand.append(&brand_text);
         sidebar.append(&brand);
 
         let sep = gtk::Separator::new(gtk::Orientation::Horizontal);
-        sep.set_margin_start(14); sep.set_margin_end(14); sep.set_margin_bottom(14);
+        sep.set_margin_start(12); sep.set_margin_end(12); sep.set_margin_bottom(12);
         sidebar.append(&sep);
-        sidebar.append(&gtk::Label::builder().label(i18n::t(&lang0, "main_menu")).xalign(0.0).margin_start(18).margin_bottom(8).css_classes(["panel-side-label"]).build());
+        sidebar.append(&gtk::Label::builder().label(i18n::t(&lang0, "main_menu")).xalign(0.0).margin_start(14).margin_bottom(6).css_classes(["panel-side-label"]).build());
 
         let nav_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        nav_box.set_margin_start(10); nav_box.set_margin_end(10);
+        nav_box.set_margin_start(8); nav_box.set_margin_end(8);
         let mut nav_buttons: Vec<(String, gtk::Button)> = vec![];
         for (key, label, icon) in [
             ("overview", i18n::t(&lang0, "nav_overview"), "go-home-symbolic"),
@@ -131,14 +132,12 @@ impl PanelWindow {
         ] {
             let btn = gtk::Button::new();
             btn.add_css_class("panel-nav");
-            let inner = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-            inner.set_margin_start(12); inner.set_margin_end(10); inner.set_margin_top(10); inner.set_margin_bottom(10);
+            let inner = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            inner.set_margin_start(10); inner.set_margin_end(8); inner.set_margin_top(8); inner.set_margin_bottom(8);
             let ic = gtk::Image::from_icon_name(icon);
             ic.add_css_class("panel-nav-icon");
-            let lb = gtk::Label::builder().label(&label).xalign(0.0).hexpand(true).build();
-            let ch = gtk::Image::from_icon_name("go-next-symbolic");
-            ch.add_css_class("panel-nav-chevron");
-            inner.append(&ic); inner.append(&lb); inner.append(&ch);
+            let lb = gtk::Label::builder().label(&label).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["panel-nav-label"]).build();
+            inner.append(&ic); inner.append(&lb);
             btn.set_child(Some(&inner));
             nav_box.append(&btn);
             nav_buttons.push((key.to_string(), btn));
@@ -151,28 +150,35 @@ impl PanelWindow {
         sidebar.append(&spacer);
         let side_card = gtk::Box::new(gtk::Orientation::Vertical, 10);
         side_card.add_css_class("panel-side-card");
-        side_card.set_margin_start(12); side_card.set_margin_end(12); side_card.set_margin_bottom(16);
-        let side_top = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        side_card.set_margin_start(10); side_card.set_margin_end(10); side_card.set_margin_bottom(12);
+        let side_top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         let dot = gtk::Box::new(gtk::Orientation::Vertical, 0);
         dot.add_css_class("panel-online-dot");
         dot.set_valign(gtk::Align::Start);
         let side_text = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        side_text.append(&gtk::Label::builder().label(i18n::t(&lang0, "system_ready")).xalign(0.0).css_classes(["panel-online-label"]).build());
+        side_text.append(&gtk::Label::builder().label(i18n::t(&lang0, "system_ready")).xalign(0.0).wrap(true).css_classes(["panel-online-label"]).build());
         let theme_label = gtk::Label::builder().label(i18n::t(&lang0, "theme_detecting")).xalign(0.0).wrap(true).css_classes(["panel-theme-meta"]).build();
         side_text.append(&theme_label);
         side_top.append(&dot); side_top.append(&side_text);
         side_card.append(&side_top);
         let side_buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let side_actions_btn = gtk::Button::with_label(&i18n::t(&lang0, "nav_actions"));
+        side_buttons.set_homogeneous(true);
+        let side_actions_btn = gtk::Button::from_icon_name("system-run-symbolic");
+        side_actions_btn.set_tooltip_text(Some(&i18n::t(&lang0, "nav_actions")));
         side_actions_btn.add_css_class("flat");
-        let side_term_btn = gtk::Button::with_label(&i18n::t(&lang0, "nav_terminal"));
+        side_actions_btn.add_css_class("panel-side-quick");
+        let side_term_btn = gtk::Button::from_icon_name("utilities-terminal-symbolic");
+        side_term_btn.set_tooltip_text(Some(&i18n::t(&lang0, "nav_terminal")));
         side_term_btn.add_css_class("flat");
+        side_term_btn.add_css_class("panel-side-quick");
         side_buttons.append(&side_actions_btn); side_buttons.append(&side_term_btn);
         side_card.append(&side_buttons);
         sidebar.append(&side_card);
 
-        let sidebar_scroll = gtk::ScrolledWindow::builder().child(&sidebar).hscrollbar_policy(gtk::PolicyType::Never).min_content_width(220).build();
-        sidebar_scroll.set_width_request(220);
+        let sidebar_scroll = gtk::ScrolledWindow::builder().child(&sidebar).hscrollbar_policy(gtk::PolicyType::Never).min_content_width(168).build();
+        sidebar_scroll.add_css_class("panel-sidebar-scroll");
+        sidebar_scroll.set_width_request(168);
+        sidebar_scroll.set_hexpand(false);
 
         // pages
         let overview = build_overview(&state, &stack, &runner, &term_title, &term_desc, &status_label, &stop_btn, &entry, &send_btn, &buffer, &term_scrolled, &toast_overlay);
