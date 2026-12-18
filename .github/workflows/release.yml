@@ -10,38 +10,6 @@ permissions:
   contents: write
 
 jobs:
-  source:
-    name: source
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        env:
-          REPO: ${{ github.repository }}
-          REF: ${{ github.ref }}
-          SHA: ${{ github.sha }}
-        run: |
-          set -eu
-          rm -rf .git || true
-          git init .
-          git config --global --add safe.directory '*'
-          git remote add origin "https://github.com/${REPO}.git"
-          if ! git fetch --depth 1 origin "${REF}"; then
-            git fetch --depth 1 origin "${SHA}"
-          fi
-          git checkout -f FETCH_HEAD
-      - name: Build source archive
-        run: |
-          set -eu
-          VERSION="${GITHUB_REF_NAME#v}"
-          mkdir -p dist
-          tar --exclude-vcs --exclude='dist' --exclude='target' --exclude='__pycache__' \
-            -czf "dist/painel-${GITHUB_REF_NAME}-source.tar.gz" .
-          (cd dist && sha256sum "painel-${GITHUB_REF_NAME}-source.tar.gz" > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source
-          path: dist/*
-
   linux-binary:
     name: linux-binary
     runs-on: ubuntu-latest
@@ -50,7 +18,7 @@ jobs:
     steps:
       - name: Install deps
         run: |
-          pacman -Syu --noconfirm --needed git bash ca-certificates tar xz pkgconf gtk4 libadwaita vte4 rust
+          pacman -Syu --noconfirm --needed git bash ca-certificates tar xz pkgconf gtk4 libadwaita rust
       - name: Checkout
         env:
           REPO: ${{ github.repository }}
@@ -69,7 +37,6 @@ jobs:
       - name: Build
         run: |
           set -eu
-          VERSION="${GITHUB_REF_NAME#v}"
           cargo build --release
           mkdir -p pkg/painel/usr/bin pkg/painel/usr/share/painel/app pkg/painel/usr/share/painel/scripts pkg/painel/usr/share/applications
           install -Dm755 target/release/painel pkg/painel/usr/bin/painel
@@ -146,7 +113,6 @@ jobs:
           size = ${SIZE}
           depend = gtk4
           depend = libadwaita
-          depend = vte4
           EOF
           mkdir -p out
           (cd pkgroot && tar --zstd -cf "../out/painel-${VERSION}-1-x86_64.pkg.tar.zst" .PKGINFO usr)
@@ -218,9 +184,9 @@ jobs:
           set -eu
           VERSION="${GITHUB_REF_NAME#v}"
           APPDIR="AppDir"
-          mkdir -p "${APPDIR}/usr"
-          tar -xzf "dist/painel-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" -C "${APPDIR}/usr"
-          install -Dm644 "${APPDIR}/usr/share/applications/io.github.fernandogabrielsilva.painel.desktop" "${APPDIR}/io.github.fernandogabrielsilva.painel.desktop"
+          mkdir -p "${APPDIR}"
+          tar -xzf "dist/painel-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" -C "${APPDIR}"
+          cp "${APPDIR}/usr/share/applications/io.github.fernandogabrielsilva.painel.desktop" "${APPDIR}/io.github.fernandogabrielsilva.painel.desktop"
           cat > "${APPDIR}/AppRun" <<'APP'
           #!/usr/bin/env bash
           HERE="$(dirname "$(readlink -f "${0}")")"
@@ -229,7 +195,6 @@ jobs:
           exec "${HERE}/usr/bin/painel" "$@"
           APP
           chmod +x "${APPDIR}/AppRun"
-          # icon
           mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
           printf '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" rx="48" fill="#3584e4"/><text x="50%%" y="54%%" dominant-baseline="middle" text-anchor="middle" font-size="140" fill="white" font-family="sans-serif">P</text></svg>' > "${APPDIR}/io.github.fernandogabrielsilva.painel.svg"
           cp "${APPDIR}/io.github.fernandogabrielsilva.painel.svg" "${APPDIR}/.DirIcon.svg"
@@ -246,7 +211,7 @@ jobs:
   publish:
     name: publish
     runs-on: ubuntu-latest
-    needs: [source, linux-binary, deb, arch, rpm, appimage]
+    needs: [linux-binary, deb, rpm, arch, appimage]
     if: always()
     steps:
       - uses: actions/download-artifact@v4
