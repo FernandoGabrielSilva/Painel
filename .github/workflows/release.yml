@@ -231,15 +231,9 @@ jobs:
           chmod +x "${APPDIR}/AppRun"
           # icon
           mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
-          printf '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" rx="48" fill="#3584e4"/><text x="50%%" y="54%%" dominant-baseline="middle" text-anchor="middle" font-size="140" fill="white" font-family="sans-serif">P</text></svg>' > /tmp/painel.svg
-          if command -v rsvg-convert >/dev/null 2>&1; then
-            rsvg-convert -w 256 -h 256 /tmp/painel.svg -o "${APPDIR}/io.github.fernandogabrielsilva.painel.png"
-          else
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
-            rsvg-convert -w 256 -h 256 /tmp/painel.svg -o "${APPDIR}/io.github.fernandogabrielsilva.painel.png"
-          fi
-          cp "${APPDIR}/io.github.fernandogabrielsilva.painel.png" "${APPDIR}/.DirIcon"
-          cp "${APPDIR}/io.github.fernandogabrielsilva.painel.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/io.github.fernandogabrielsilva.painel.png"
+          printf '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" rx="48" fill="#3584e4"/><text x="50%%" y="54%%" dominant-baseline="middle" text-anchor="middle" font-size="140" fill="white" font-family="sans-serif">P</text></svg>' > "${APPDIR}/io.github.fernandogabrielsilva.painel.svg"
+          cp "${APPDIR}/io.github.fernandogabrielsilva.painel.svg" "${APPDIR}/.DirIcon.svg"
+          cp "${APPDIR}/io.github.fernandogabrielsilva.painel.svg" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/io.github.fernandogabrielsilva.painel.svg"
           curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x /tmp/appimagetool
           mkdir -p out

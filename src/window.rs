@@ -171,11 +171,7 @@ impl PanelWindow {
         side_card.append(&side_buttons);
         sidebar.append(&side_card);
 
-        let sidebar_page = adw::NavigationPage::builder().title(i18n::t(&lang0, "app_title")).child(&sidebar).build();
-        let split = adw::NavigationSplitView::new();
-        split.set_sidebar(Some(&sidebar_page));
-        split.set_min_sidebar_width(280.0);
-        split.set_max_sidebar_width(320.0);
+        let sidebar_scroll = gtk::ScrolledWindow::builder().child(&sidebar).hscrollbar_policy(gtk::PolicyType::Never).min_content_width(280).build();
 
         // pages
         let overview = build_overview(&state, &stack, &runner, &term_title, &term_desc, &status_label, &stop_btn, &entry, &send_btn, &buffer, &term_scrolled, &toast_overlay);
@@ -257,18 +253,26 @@ impl PanelWindow {
         status_bar.append(&status_bar_label);
         status_bar.append(&mode_pill);
 
-        let content = adw::ToolbarView::new();
-        content.add_top_bar(&header);
         toast_overlay.set_child(Some(&stack));
-        content.set_content(Some(&toast_overlay));
-        content.add_bottom_bar(&status_bar);
-        let page = adw::NavigationPage::builder().title(i18n::t(&lang0, "app_title")).child(&content).build();
-        split.set_content(Some(&page));
+        toast_overlay.set_vexpand(true);
+        toast_overlay.set_hexpand(true);
 
-        let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 860sp").unwrap());
-        breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
-        window.add_breakpoint(breakpoint);
-        window.set_content(Some(&split));
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.set_vexpand(true);
+        content.set_hexpand(true);
+        content.append(&header);
+        content.append(&toast_overlay);
+        content.append(&status_bar);
+
+        let main_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        main_box.append(&sidebar_scroll);
+        main_box.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        let content_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content_box.set_hexpand(true);
+        content_box.append(&content);
+        main_box.append(&content_box);
+
+        window.set_content(Some(&main_box));
 
         window
     }
