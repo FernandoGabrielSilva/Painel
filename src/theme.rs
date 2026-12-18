@@ -1,4 +1,3 @@
-use adw::prelude::*;
 use gtk::gdk;
 use std::fs;
 use std::path::PathBuf;
@@ -6,59 +5,30 @@ use std::path::PathBuf;
 #[derive(Clone, Debug)]
 pub struct SystemColors {
     pub accent: String,
-    pub on_accent: String,
-    pub error: String,
-    pub warning: String,
-    pub success: String,
     pub source: String,
-    pub dark: bool,
 }
 
 impl Default for SystemColors {
     fn default() -> Self {
-        Self {
-            accent: "@accent_color".into(),
-            on_accent: "@accent_fg_color".into(),
-            error: "@error_color".into(),
-            warning: "@warning_color".into(),
-            success: "@success_color".into(),
-            source: "GTK".into(),
-            dark: true,
-        }
+        Self { accent: "#E6A17F".into(), source: "Painel".into() }
     }
-}
-
-fn contrast_text(color: &str) -> String {
-    let c = color.trim_start_matches('#');
-    if c.len() != 6 { return "@accent_fg_color".into(); }
-    let v = match u32::from_str_radix(c, 16) { Ok(v) => v, Err(_) => return "@accent_fg_color".into() };
-    let r = ((v >> 16) & 0xFF) as f32;
-    let g = ((v >> 8) & 0xFF) as f32;
-    let b = (v & 0xFF) as f32;
-    let lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
-    if lum > 0.62 { "#111111".into() } else { "#ffffff".into() }
 }
 
 pub fn detect_colors() -> SystemColors {
-    let manager = adw::StyleManager::default();
-    let dark = manager.is_dark();
-    let mut colors = SystemColors { dark, ..SystemColors::default() };
-
-    // Best-effort Noctalia GTK css
+    // Keep a stable branded palette; try to pick system accent only for small highlights.
+    let mut colors = SystemColors::default();
+    // Try Noctalia accent if available (optional)
     if let Some(home) = std::env::var_os("HOME") {
         let noctalia_css = PathBuf::from(home).join(".config/gtk-4.0/noctalia.css");
         if let Ok(text) = fs::read_to_string(&noctalia_css) {
-            if let Some(v) = extract_define(&text, "accent_color") { colors.accent = v; colors.source = "Noctalia (GTK)".into(); }
-            if let Some(v) = extract_define(&text, "accent_fg_color") { colors.on_accent = v; }
-            if let Some(v) = extract_define(&text, "error_color") { colors.error = v; }
-            if let Some(v) = extract_define(&text, "warning_color") { colors.warning = v; }
-            if let Some(v) = extract_define(&text, "success_color") { colors.success = v; }
+            if let Some(v) = extract_define(&text, "accent_color") {
+                if v.starts_with('#') { colors.accent = v; colors.source = "Noctalia".into(); }
+            }
         }
     }
-
-    // if accent is a hex, compute on_accent when missing
-    if colors.on_accent.starts_with('@') && colors.accent.starts_with('#') {
-        colors.on_accent = contrast_text(&colors.accent);
+    // Prefer the requested design accent by default for consistency.
+    if colors.source != "Noctalia" {
+        colors.accent = "#E6A17F".into();
     }
     colors
 }
@@ -71,9 +41,7 @@ fn extract_define(text: &str, name: &str) -> Option<String> {
             let rest = rest.trim();
             let val = rest.trim_end_matches(';').trim().to_string();
             if val.starts_with('#') { return Some(val); }
-            if let Some(alias) = val.strip_prefix('@') {
-                return extract_define(text, alias);
-            }
+            if let Some(alias) = val.strip_prefix('@') { return extract_define(text, alias); }
         }
     }
     None
@@ -98,25 +66,24 @@ fn theme_css_path() -> PathBuf {
 }
 
 fn css_definitions(colors: &SystemColors) -> String {
-    let accent = if colors.accent.starts_with('#') { colors.accent.clone() } else { "@accent_color".into() };
-    let on_accent = if colors.on_accent.starts_with('#') { colors.on_accent.clone() } else { "@accent_fg_color".into() };
-    let error = if colors.error.starts_with('#') { colors.error.clone() } else { "@error_color".into() };
-    let warning = if colors.warning.starts_with('#') { colors.warning.clone() } else { "@warning_color".into() };
-    let success = if colors.success.starts_with('#') { colors.success.clone() } else { "@success_color".into() };
+    let accent = &colors.accent;
     format!(
-        "@define-color panel_accent {accent};\n\
-@define-color panel_on_accent {on_accent};\n\
-@define-color panel_error {error};\n\
-@define-color panel_warning {warning};\n\
-@define-color panel_success {success};\n\
-@define-color panel_bg @window_bg_color;\n\
-@define-color panel_fg @window_fg_color;\n\
-@define-color panel_card_bg @card_bg_color;\n\
-@define-color panel_sidebar_bg @sidebar_bg_color;\n\
-@define-color panel_surface @card_bg_color;\n\
-@define-color panel_surface_alt @popover_bg_color;\n\
-@define-color panel_view_bg @view_bg_color;\n\
-@define-color panel_view_fg @view_fg_color;\n"
+        "@define-color panel_bg #171311;\n\
+@define-color panel_fg #F5EDE7;\n\
+@define-color panel_muted #A99A90;\n\
+@define-color panel_sidebar_bg #211B18;\n\
+@define-color panel_card_bg #29211D;\n\
+@define-color panel_card_alt #322720;\n\
+@define-color panel_surface #29211D;\n\
+@define-color panel_surface_alt #322720;\n\
+@define-color panel_border #44362F;\n\
+@define-color panel_accent {accent};\n\
+@define-color panel_on_accent #1A1412;\n\
+@define-color panel_error #E07A6A;\n\
+@define-color panel_warning #E6B07A;\n\
+@define-color panel_success #8FBF8A;\n\
+@define-color panel_view_bg #120F0D;\n\
+@define-color panel_view_fg #F5EDE7;\n"
     )
 }
 
@@ -124,14 +91,13 @@ pub fn load_css() {
     let colors = detect_colors();
     let static_css = fs::read_to_string(theme_css_path()).unwrap_or_default();
     let css = format!("{}\n{}", css_definitions(&colors), static_css);
-
     let provider = gtk::CssProvider::new();
     provider.load_from_data(&css);
     if let Some(display) = gdk::Display::default() {
         gtk::style_context_add_provider_for_display(
             &display,
             &provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 100,
         );
     }
 }

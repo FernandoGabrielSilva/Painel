@@ -171,8 +171,8 @@ impl PanelWindow {
         side_card.append(&side_buttons);
         sidebar.append(&side_card);
 
-        let sidebar_scroll = gtk::ScrolledWindow::builder().child(&sidebar).hscrollbar_policy(gtk::PolicyType::Never).min_content_width(260).build();
-        sidebar_scroll.set_width_request(260);
+        let sidebar_scroll = gtk::ScrolledWindow::builder().child(&sidebar).hscrollbar_policy(gtk::PolicyType::Never).min_content_width(250).build();
+        sidebar_scroll.set_width_request(250);
 
         // pages
         let overview = build_overview(&state, &stack, &runner, &term_title, &term_desc, &status_label, &stop_btn, &entry, &send_btn, &buffer, &term_scrolled, &toast_overlay);
@@ -444,9 +444,9 @@ fn build_actions_page(
 
     let flow = gtk::FlowBox::new();
     flow.set_selection_mode(gtk::SelectionMode::None);
-    flow.set_max_children_per_line(2); flow.set_min_children_per_line(1);
-    flow.set_column_spacing(18); flow.set_row_spacing(18);
-    flow.set_homogeneous(true);
+    flow.set_max_children_per_line(1); flow.set_min_children_per_line(1);
+    flow.set_column_spacing(18); flow.set_row_spacing(16);
+    flow.set_homogeneous(false);
 
     for action in state.borrow().actions.clone() {
         let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -532,6 +532,7 @@ fn build_terminal_page(
     let terminal_card = gtk::Box::new(gtk::Orientation::Vertical, 0);
     terminal_card.add_css_class("panel-terminal");
     terminal_card.set_vexpand(true);
+    terminal_card.set_hexpand(true);
 
     let header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     header.add_css_class("panel-terminal-header");
@@ -570,6 +571,7 @@ fn build_terminal_page(
     terminal_card.append(&input_row);
 
     content.append(&terminal_card);
+    content.set_vexpand(true);
     content.upcast()
 }
 
