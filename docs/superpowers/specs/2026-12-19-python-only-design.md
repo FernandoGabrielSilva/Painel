@@ -55,7 +55,8 @@ Decisão do usuário sobre cores: **100% dinâmico**. Nenhuma paleta literal (ne
 ### Interface (`app/window.py`, `app/theme.css`)
 
 - Manter `Adw.ToolbarView`, `Adw.HeaderBar`, `Adw.ToastOverlay`, `Adw.NavigationSplitView`, `Gtk.Stack` e as cinco páginas (visão geral, ações, terminal, configurações, sobre).
-- Ajustar o rail para 168px (min/max do `NavigationSplitView`), alinhando ao design system, mantendo ícone + rótulo com elipse e o cartão de tema na base. A largura fixa evita que a navegação divida a janela com o conteúdo.
+- **Direção visual escolhida pelo usuário: "foco central"**, inspirada no Dialect (GNOME Circle). O rail passa a ser compacto, só com ícones (~64px, min=max no `NavigationSplitView`), com rótulos como tooltip e no título da página; o cartão de tema sai da base do rail e vai para a Visão geral. Decisão do implementador: se o `HeaderBar` do sidebar não couber em 64px, trocar o sidebar por um `Gtk.Box` fixo à esquerda e manter `Adw.ToolbarView` só no conteúdo — o resultado visual é o mesmo.
+- O conteúdo de cada página fica centralizado dentro de um `Adw.Clamp` (largura máxima ~720px), com título grande, respiro vertical e um botão primário dominante na Visão geral. Menos informação por tela: detalhes secundários ficam em linhas discretas, não em grades de cards. Terminal e tabelas são exceções e ocupam a largura disponível.
 - Modernizações funcionais: atalhos Ctrl+1..5 para trocar de página; feedback de sucesso/erro via `Adw.Toast` ao terminar uma ação; estados de "executando/sucesso/erro" no pill e nas linhas de status com as mesmas classes `.panel-*`; foco visível consistente; movimento reduzido respeitado via `Gtk.Settings:gtk-enable-animations` (duração 0 na troca de página e classe CSS que desliga transições).
 - Reutilizar apenas componentes `.panel-*` existentes; qualquer classe nova entra em `docs/design-system.md`.
 - Seguir, na implementação, a sequência de skills globais `ui-styling` → `ui-ux-pro-max` → `ui-visual-composition`.
@@ -76,7 +77,7 @@ Decisão do usuário sobre cores: **100% dinâmico**. Nenhuma paleta literal (ne
 
 ### Documentação
 
-- Reescrever `docs/design-system.md` para descrever o mapeamento dinâmico dos tokens em `app/theme.py` (sem tabela de hex), rail de 168px no `NavigationSplitView` e verificação sem Cargo.
+- Reescrever `docs/design-system.md` para descrever o mapeamento dinâmico dos tokens em `app/theme.py` (sem tabela de hex), rail compacto de ícones com conteúdo centralizado em `Adw.Clamp` e verificação sem Cargo.
 - Atualizar `docs/skills-combined.md` para substituir `src/theme.rs` por `app/theme.py` e `cargo build` por checagens Python.
 - Ajustar o trecho de ações do `README.md`, que hoje descreve o instalador KDE antigo em vez do script MPRIS atual.
 
@@ -85,4 +86,4 @@ Decisão do usuário sobre cores: **100% dinâmico**. Nenhuma paleta literal (ne
 - `python3 -m compileall -q painel.py app`
 - `python3 -m unittest discover -s tests -v` (inclui o teste de tokens)
 - `bash -n` em todos os scripts shell e `shellcheck` no CI
-- Execução real da janela em ambiente GTK 4, conferindo: todas as cinco páginas, rail de 168px, cores do tema, toasts, atalhos, menu/terminal e janela mapeada após perda de foco.
+- Execução real da janela em ambiente GTK 4, conferindo: todas as cinco páginas, rail compacto de ícones, conteúdo centralizado, cores do tema, toasts, atalhos, menu/terminal e janela mapeada após perda de foco.
