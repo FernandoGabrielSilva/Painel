@@ -8,10 +8,12 @@ Fazer do Python a única implementação do Painel. Hoje o repositório convive 
 
 O motivo prático para não apenas trocar o `run.sh`: o `app/theme.css` compartilhado foi atualizado no redesign "dark copper", mas `app/theme.py` define apenas 14 dos 25 tokens `@panel_*` que ele referencia. Os tokens restantes (`panel_border`, `panel_sidebar_bg`, `panel_card_bg`, `panel_card_alt`, `panel_hover`, `panel_fg_soft`, `panel_muted_soft`, `panel_surface_sunken`, `panel_surface_raised`, `panel_accent_hover`, `panel_term_*`, `panel_warning_bg`, ...) existem só em `src/theme.rs`. Rodar o Python hoje produz uma interface com cores indefinidas. A migração precisa completar a implementação Python, não só mudar o entrypoint.
 
+Decisão do usuário sobre cores: **100% dinâmico**. Nenhuma paleta literal (nem o dark copper do Rust) será copiada para o Python. Todos os tokens `@panel_*` devem ser derivados em tempo execução das cores nomeadas do GTK 4 e das cores resolvidas do Noctalia/Adwaita. A paridade buscada é de layout, componentes e estados, não de hexadecimal.
+
 ## Objetivos
 
 1. `app/` como única fonte da aplicação; nenhum comando de dev, instalação, CI ou release dependa de `cargo`.
-2. Paridade visual com o visual "dark copper" atual: todos os tokens usados pelo CSS definidos no Python, com detecção dinâmica de Noctalia/Adwaita preservada.
+2. Paridade de layout/componentes com o visual atual: todos os tokens usados pelo CSS definidos no Python e derivados do tema do sistema, sem cor de marca fixa.
 3. Aprimorar a interface com padrões modernos do GTK 4/libadwaita já disponíveis: navegação adaptativa, feedback de carregamento/sucesso/erro, atalhos de teclado, respeito a movimento reduzido e foco visível.
 4. Preservar as duas ações, o terminal PTY, i18n, atualizador e a integração com Noctalia.
 5. Documentação, CI e pacotes coerentes com a implementação Python.
@@ -45,10 +47,10 @@ O motivo prático para não apenas trocar o `run.sh`: o `app/theme.css` comparti
 
 ### Tema e tokens (`app/theme.py`, `app/theme.css`)
 
-- Mover a definição completa de `@panel_*` de `src/theme.rs` para `SystemColors.css_definitions()`, preservando a detecção atual de `noctalia.css`, `colors.json`, paletas custom/community, `config.toml`/`settings.toml` e os `Gio.FileMonitor`s.
-- Criar dois conjuntos coerentes (escuro/claro) derivados das cores do sistema; o acento do Noctalia continua sobrescrevendo `panel_accent` e `panel_accent_hover`, e `panel_on_accent` é calculado por contraste.
-- `app/theme.css` continua sendo a única folha de estilos. Nenhuma cor literal nova fora do arquivo de tema; nenhum token novo sem definição correspondente.
-- Adicionar teste estático (stdlib `unittest`) que compara os tokens referenciados no CSS com os definidos pelo Python. É a regressão exata encontrada nesta análise.
+- Completar `SystemColors.css_definitions()` com os 25 tokens que o CSS usa. Cada token deriva de uma cor nomeada do GTK (`@window_bg_color`, `@card_bg_color`, `@view_bg_color`, `@window_fg_color`, `@accent_color`, `@accent_fg_color`, `@success_color`, `@warning_color`, `@error_color`, `@theme_selected_bg_color`, ...) ou de uma cor resolvida do Noctalia. Tons intermediários (bordas, texto secundário, superfícies elevadas/afundadas, fundo de aviso, cores do terminal) são calculados a partir dessas cores com `Gdk.RGBA`/composição alpha — nunca escritos como hex literals.
+- Preservar a detecção atual de `noctalia.css`, `colors.json`, paletas custom/community, `config.toml`/`settings.toml` e os `Gio.FileMonitor`s, incluindo a troca de tema sem reinício e o esquema claro/escuro.
+- `app/theme.css` continua sendo a única folha de estilos; nenhum token novo sem definição correspondente.
+- Adicionar teste (stdlib `unittest`) que compara os tokens referenciados no CSS com os definidos pelo Python e verifica que as definições não trazem paleta literal. É a regressão exata encontrada nesta análise.
 
 ### Interface (`app/window.py`, `app/theme.css`)
 
@@ -61,7 +63,7 @@ O motivo prático para não apenas trocar o `run.sh`: o `app/theme.css` comparti
 ### Saída do Rust e entrypoints
 
 - Remover `Cargo.toml`, `Cargo.lock`, `src/` e referências a `target/` no `.gitignore`.
-- `run.sh` e `scripts/dev.sh`: executar `python3 "$ROOT/painel.py"` (ou `python3 -m app` com `PYTHONPATH` do repo).
+- `run.sh` e `scripts/dev.sh`: executar `python3 "$ROOT/painel.py"` (ou `python3 -m app` com `PYTHONPATH` do repo). `run.sh` já foi ajustado nesta sessão, com teste de regressão em `tests/test_run_sh.py`.
 - `scripts/install-local.sh`: instalar `painel.py` e o pacote `app/` em `~/.local/share/painel`, criar `~/.local/bin/painel` como launcher e manter os scripts e o `.desktop`.
 - `io.github.fernandogabrielsilva.painel.desktop`: `Exec=painel` inalterado.
 
@@ -70,10 +72,11 @@ O motivo prático para não apenas trocar o `run.sh`: o `app/theme.css` comparti
 - CI: substituir "Ensure modern Rust" e "Cargo check" por setup de Python, `compileall`, teste de tokens e `ruff` (instalado via pip quando ausente). Manter ShellCheck.
 - Release: `linux-binary` passa a gerar `usr/bin/painel` (launcher) e `usr/share/painel/{painel.py,app/...}`; dependências dos pacotes passam a incluir `python3`, `python3-gi` e os typelibs do GTK 4/libadwaita (nomes por distro: `gir1.2-gtk-4.0`/`gir1.2-adw-1` no deb, `python-gobject`/`gtk4`/`libadwaita` no Arch, equivalentes no Fedora).
 - AppImage: manter como launcher fino que aponta `PYTHONPATH`/`PAINEL_THEME_CSS` para dentro do AppDir e usa o Python do sistema; o host precisa ter GTK 4/libadwaita + introspecção instalados. Isso será registrado no README. Alternativa descartada: dropar o AppImage.
+- Decisão do implementador: o Python passa a honrar `PAINEL_THEME_CSS` em `theme.py` e `PAINEL_SCRIPTS_DIR` em `actions.py`, pois o `AppRun` atual já exporta ambas e o custo é pequeno. Assim o pacote continua encontrando CSS e scripts mesmo sem copiar a árvore inteira de `app/`.
 
 ### Documentação
 
-- Reescrever `docs/design-system.md` para descrever tokens em `app/theme.py`, rail de 168px no `NavigationSplitView` e verificação sem Cargo.
+- Reescrever `docs/design-system.md` para descrever o mapeamento dinâmico dos tokens em `app/theme.py` (sem tabela de hex), rail de 168px no `NavigationSplitView` e verificação sem Cargo.
 - Atualizar `docs/skills-combined.md` para substituir `src/theme.rs` por `app/theme.py` e `cargo build` por checagens Python.
 - Ajustar o trecho de ações do `README.md`, que hoje descreve o instalador KDE antigo em vez do script MPRIS atual.
 
