@@ -185,6 +185,72 @@ def _noctalia_json_colors(config: dict, mode: str) -> dict[str, str]:
     return {}
 
 
+TOKEN_NAMES: frozenset[str] = frozenset(
+    {
+        "panel_accent",
+        "panel_accent_hover",
+        "panel_bg",
+        "panel_border",
+        "panel_border_strong",
+        "panel_card_alt",
+        "panel_card_bg",
+        "panel_error",
+        "panel_error_bg",
+        "panel_fg",
+        "panel_fg_soft",
+        "panel_hover",
+        "panel_muted",
+        "panel_muted_soft",
+        "panel_on_accent",
+        "panel_selected",
+        "panel_selected_fg",
+        "panel_sidebar_bg",
+        "panel_success",
+        "panel_success_bg",
+        "panel_surface",
+        "panel_surface_alt",
+        "panel_surface_raised",
+        "panel_surface_sunken",
+        "panel_term_blue",
+        "panel_term_cyan",
+        "panel_term_fg",
+        "panel_term_green",
+        "panel_term_magenta",
+        "panel_term_red",
+        "panel_term_yellow",
+        "panel_view_bg",
+        "panel_view_fg",
+        "panel_warning",
+        "panel_warning_bg",
+    }
+)
+
+DERIVED_TOKENS: frozenset[str] = frozenset(
+    {
+        "panel_border",
+        "panel_border_strong",
+        "panel_card_alt",
+        "panel_error_bg",
+        "panel_fg_soft",
+        "panel_hover",
+        "panel_muted",
+        "panel_muted_soft",
+        "panel_sidebar_bg",
+        "panel_success_bg",
+        "panel_surface_raised",
+        "panel_surface_sunken",
+        "panel_term_blue",
+        "panel_term_cyan",
+        "panel_term_magenta",
+        "panel_warning_bg",
+    }
+)
+
+
+def _css_color(value: str, fallback: str) -> str:
+    return value if _COLOR.fullmatch(value) else fallback
+
+
 @dataclass(frozen=True)
 class SystemColors:
     """Cores resolvidas do sistema. Valores vazios caem para cores nomeadas do GTK."""
@@ -267,32 +333,70 @@ class SystemColors:
             dark=dark,
         )
 
+    def token_definitions(self) -> dict[str, str]:
+        """Todos os tokens @panel_* derivados do tema GTK/Noctalia."""
+        accent = _css_color(self.accent, "@accent_color")
+        on_accent = _css_color(self.on_accent, "@accent_fg_color")
+        error = _css_color(self.error, "@error_color")
+        warning = _css_color(self.warning, "@warning_color")
+        success = _css_color(self.success, "@success_color")
+        return {
+            "panel_accent": accent,
+            "panel_accent_hover": f"lighter({accent})",
+            "panel_on_accent": on_accent,
+            "panel_error": error,
+            "panel_warning": warning,
+            "panel_success": success,
+            "panel_bg": "@window_bg_color",
+            "panel_surface": "@card_bg_color",
+            "panel_surface_alt": "@popover_bg_color",
+            "panel_fg": "@window_fg_color",
+            "panel_view_bg": "@view_bg_color",
+            "panel_view_fg": "@view_fg_color",
+            "panel_selected": "@theme_selected_bg_color",
+            "panel_selected_fg": "@theme_selected_fg_color",
+            "panel_muted": "mix(@window_fg_color, @window_bg_color, 0.45)",
+            "panel_muted_soft": "mix(@window_fg_color, @window_bg_color, 0.55)",
+            "panel_fg_soft": "mix(@window_fg_color, @window_bg_color, 0.20)",
+            "panel_border": "mix(@window_fg_color, @window_bg_color, 0.14)",
+            "panel_border_strong": "mix(@window_fg_color, @window_bg_color, 0.24)",
+            "panel_hover": "mix(@accent_color, @window_bg_color, 0.08)",
+            "panel_sidebar_bg": "shade(@window_bg_color, 0.97)",
+            "panel_card_bg": "shade(@card_bg_color, 1.02)",
+            "panel_card_alt": "shade(@card_bg_color, 1.08)",
+            "panel_surface_sunken": "shade(@window_bg_color, 0.90)",
+            "panel_surface_raised": "shade(@card_bg_color, 1.12)",
+            "panel_warning_bg": "alpha(@warning_color, 0.16)",
+            "panel_error_bg": "alpha(@error_color, 0.16)",
+            "panel_success_bg": "alpha(@success_color, 0.16)",
+            "panel_term_fg": "@view_fg_color",
+            "panel_term_red": "@error_color",
+            "panel_term_yellow": "@warning_color",
+            "panel_term_green": "@success_color",
+            "panel_term_blue": "mix(@accent_color, @view_bg_color, 0.30)",
+            "panel_term_cyan": "mix(@accent_color, @view_fg_color, 0.35)",
+            "panel_term_magenta": "mix(@accent_color, @view_fg_color, 0.55)",
+        }
+
     def css_definitions(self) -> str:
         """Tokens próprios. Sem cor fixa: ausência cai para variáveis do tema GTK."""
-        accent = self.accent if _COLOR.fullmatch(self.accent) else "@accent_color"
-        on_accent = (
-            self.on_accent if _COLOR.fullmatch(self.on_accent) else "@accent_fg_color"
-        )
-        error = self.error if _COLOR.fullmatch(self.error) else "@error_color"
-        warning = self.warning if _COLOR.fullmatch(self.warning) else "@warning_color"
-        success = self.success if _COLOR.fullmatch(self.success) else "@success_color"
-        return "\n".join(
-            (
-                f"@define-color panel_accent {accent};",
-                f"@define-color panel_on_accent {on_accent};",
-                f"@define-color panel_error {error};",
-                f"@define-color panel_warning {warning};",
-                f"@define-color panel_success {success};",
-                "@define-color panel_bg @window_bg_color;",
-                "@define-color panel_surface @card_bg_color;",
-                "@define-color panel_surface_alt @popover_bg_color;",
-                "@define-color panel_fg @window_fg_color;",
-                "@define-color panel_view_bg @view_bg_color;",
-                "@define-color panel_view_fg @view_fg_color;",
-                "@define-color panel_selected @theme_selected_bg_color;",
-                "@define-color panel_selected_fg @theme_selected_fg_color;",
-            )
-        )
+        tokens = self.token_definitions()
+        if set(tokens) != TOKEN_NAMES:
+            raise RuntimeError("panel token definitions are incomplete")
+        return "\n".join(f"@define-color {name} {value};" for name, value in tokens.items())
+
+
+def theme_css_text() -> str:
+    """CSS da aplicação, com override opcional de pacotes(AppImage)."""
+    override = os.environ.get("PAINEL_THEME_CSS", "")
+    if override:
+        path = Path(override)
+        if path.is_file():
+            try:
+                return path.read_text(encoding="utf-8")
+            except OSError:
+                pass
+    return (Path(__file__).with_name("theme.css")).read_text(encoding="utf-8")
 
 
 class ThemeManager:

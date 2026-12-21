@@ -17,7 +17,7 @@ from .actions import Action, get_actions
 from .config import load_config, save_config
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, get_language, t
 from .runner import ScriptRunner
-from .theme import SystemColors, ThemeManager
+from .theme import SystemColors, ThemeManager, theme_css_text
 from .updater import (
     check_for_updates,
     current_version,
@@ -25,7 +25,7 @@ from .updater import (
     perform_update,
 )
 
-_CSS = (Path(__file__).with_name("theme.css")).read_text(encoding="utf-8")
+_CSS = theme_css_text()
 _ANSI_SGR = re.compile(r"\x1b\[([0-9;]*)m")
 _PAGES = ("overview", "actions", "terminal", "settings", "about")
 _TRANSITION_MS = 220
