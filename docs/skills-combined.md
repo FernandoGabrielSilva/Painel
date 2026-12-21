@@ -15,8 +15,8 @@ As durações vivem em constantes Python e em transições literais no CSS (GTK 
 
 ## Aplicação no projeto
 
-- **ui-styling**: componentes GTK nativos (`Adw.NavigationSplitView`, `Gtk.Stack`, `Gtk.FlowBox`, `Adw.Clamp`, `Gtk.DropDown`, `Adw.Toast`) e estados de loading/sucesso/erro/vazio consistentes.
-- **ui-ux-pro-max**: transições curtas entre páginas, feedback imediato nas ações,spinner, toasts e saída ANSI com significado. Nenhuma animação decorativa; foco visível sempre presente.
+- **ui-styling**: componentes GTK nativos (`Adw.NavigationSplitView`, `Gtk.Stack`, `Gtk.DropDown`, `Adw.Toast`) e primitivas próprias (`app/components.py`) para linhas de ferramenta, configurações e status; estados de loading/sucesso/erro consistentes.
+- **ui-ux-pro-max**: transições curtas entre páginas, feedback imediato nas ações, spinner, toasts e saída ANSI com significado. Nenhuma animação decorativa; foco visível sempre presente.
 - **ui-visual-composition**: hierarquia sidebar → página → cartões; tokens `@panel_*` centralizados em `app/theme.py`; escala única de superfícies, bordas, texto e espaçamento em `app/theme.css`.
 
 ## Regras para mudanças visuais

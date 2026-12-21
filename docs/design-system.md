@@ -4,54 +4,81 @@
 
 A aplicação é Python + GTK 4 + libadwaita (`app/`). `app/theme.py` resolve as cores do sistema (Noctalia, GTK/Adwaita) e publica todos os tokens `@panel_*`; `app/theme.css` é a única folha de estilos e consome somente esses tokens.
 
-## Tokens e profundidade
+## Tokens e calibração charcoal
 
-Nenhuma cor de superfície é literal. `SystemColors.token_definitions()` deriva os tokens de `@window_bg_color`, `@card_bg_color`, `@view_bg_color`, `@window_fg_color`, `@accent_color`, `@error_color`, `@warning_color` e `@success_color` usando `shade()`, `mix()`, `lighter()` e `alpha()`.
+Nenhuma cor de superfície é literal na folha de estilos. `SystemColors.token_definitions()` deriva os tokens de `@window_bg_color`, `@card_bg_color`, `@view_bg_color`, `@window_fg_color`, `@accent_color`, `@error_color`, `@warning_color` e `@success_color` usando `shade()`, `mix()`, `lighter()` e `alpha()`.
+
+No modo escuro, `CHARCOAL_BIAS` calibra as superfícies para a família pedida sem substituir o tema do sistema:
+- `panel_bg` → base `#11100f`
+- `panel_sidebar_bg` → `#171513`
+- `panel_surface` / `panel_card_bg` → `#1c1917`
+- `panel_surface_raised` / `panel_card_alt` → `#24201d`
+- `panel_view_bg` / `panel_surface_sunken` → família escura com maior peso
+- texto/borda de apoio: `#f2ece7`, `#a69b92`, `#38312c`
+
+Acento: vem do Noctalia/Adwaita. Sem acento dinâmico, o fallback escuro é `#e9a27f` (hover `#f2b18f`); no claro segue `@accent_color`. O pêssego é usado apenas em ação primária, indicador ativo e detalhes pequenos.
 
 Camadas visuais:
-
 - Fundo: `panel_bg`.
-- Sidebar e barras: `panel_sidebar_bg`.
-- Superfície padrão: `panel_surface` / `panel_card_bg`.
-- Superfície elevada: `panel_surface_raised`, `panel_card_alt`, `panel_surface_alt`.
-- Superfície afundada/terminal: `panel_surface_sunken`, `panel_view_bg`.
+- Sidebar: `panel_sidebar_bg`.
+- Superfície principal: `panel_surface`, `panel_card_bg`.
+- Superfície elevada/sutil: `panel_surface_raised`, `panel_card_alt`, `panel_surface_alt`.
+- Área técnica/afundada: `panel_surface_sunken`, `panel_view_bg`.
 - Texto: `panel_fg`, `panel_fg_soft`, `panel_muted`, `panel_muted_soft`.
-- Bordas: `panel_border`, `panel_border_strong`.
-- Acento/estados: `panel_accent`, `panel_accent_hover`, `panel_on_accent`, `panel_error`, `panel_warning`, `panel_success` e variantes `*_bg`.
+- Divisores/bordas: `panel_border`, `panel_border_strong`.
+- Estados: `panel_accent`, `panel_accent_hover`, `panel_on_accent`, `panel_success`, `panel_warning`, `panel_error` e variantes `*_bg`.
 
-## Contrato de classes
+## Escalas (scale)
 
-| Grupo | Classes |
-|---|---|
-| Estrutura | `.panel-app-frame`, `.panel-sidebar`, `.panel-sidebar-scroll`, `.panel-statusbar` |
-| Identidade | `.panel-brand`, `.panel-brand-sub`, `.panel-brand-mark`, `.panel-logo` |
-| Navegação | `.panel-nav`, `.panel-nav-active`, `.panel-nav-icon`, `.panel-nav-label`, `.panel-nav-chevron`, `.panel-side-section` |
-| Status | `.panel-status-card`, `.panel-online-dot`, `.panel-online-label`, `.panel-theme-meta`, `.panel-mode-pill`, `.panel-status-ok`, `.panel-status-error`, `.panel-status-running`, `.panel-mode-ok`, `.panel-mode-error` |
-| Cabeçalho e conteúdo | `.panel-page-header`, `.panel-section-title`, `.panel-page-title`, `.panel-section-desc`, `.panel-page-desc`, `.panel-hero`, `.panel-eyebrow`, `.panel-hero-title`, `.panel-hero-desc`, `.panel-chip` |
-| Dashboard | `.panel-metric-grid`, `.panel-metric`, `.panel-metric-icon`, `.panel-metric-value`, `.panel-metric-label`, `.panel-metric-desc`, `.panel-quick` |
-| Ações | `.panel-action-card`, `.panel-card-icon`, `.panel-card-title`, `.panel-card-desc`, `.panel-card-meta`, `.panel-admin-badge`, `.panel-availability`, `.panel-status-line`, `.panel-cta`, `.panel-run-btn` |
-| Terminal | `.panel-terminal`, `.panel-terminal-header`, `.panel-terminal-title`, `.panel-terminal-view`, `.panel-terminal-input`, `.panel-terminal-chip`, `.panel-prompt`, `.panel-entry`, `.panel-term-dot-*` |
-| Configurações/Sobre | `.panel-settings-card`, `.panel-settings-row`, `.panel-update-state*`, `.panel-about-card`, `.panel-about-logo`, `.panel-about-value` |
-| Acessibilidade | `.panel-focus`, `:focus-visible`, `button:disabled`, `.panel-reduced-motion`, `.panel-compact-sidebar` |
+- Espaçamento: 4, 6, 8, 12, 16, 20, 24, 32px.
+- Tipografia: 10, 11, 12, 13, 14, 16, 22, 28px.
+- Raios: 6, 8, 10, 12px.
+- Transições: 120ms (hover/foco), 220ms (troca de página). Redução de movimento zera durações.
 
-Estados de linha: `.panel-status-line-ok`, `.panel-status-line-error`, `.panel-status-line-running`.
+## Componentes compartilhados
 
-## Tipografia e espaçamento
+Definidos em `app/components.py`:
 
-- Título de página: 23px/750; hero: 30px/750; corpo: 13–14px; metadados: 11–12px.
-- Escala: 4, 6, 8, 10, 12, 14, 16, 18, 20, 24px.
-- Terminal e valores técnicos usam família monoespaçada.
-- Sem títulos gigantes, cartões enormes ou espaços vazios excessivos.
+- `app_mark()` — marca textual/linear discreta (`panel-app-mark*`), sem quadrado colorido.
+- `section_header(title, description)` — cabeçalho de seção (`panel-section*`).
+- `status_strip(items)` — tira compacta de status (`panel-status-strip`, `panel-status-item`, `panel-status-key/value`), com divisores sutis.
+- `status_dot(state)` — ponto de estado (`panel-status-dot` + `idle|ok|running|error`).
+- `tool_row(action, ...)` — linha de ferramenta (`panel-tool-row*`) com ícone linear, nome, descrição, permissão, categoria, estado e ação.
+- `setting_row(label, description, control)` — linha de configuração (`panel-setting-row*`) com controle alinhado à direita.
+- `sidebar_footer()` — rodapé único (`panel-sidebar-footer`) com estado global, modo, tema e atalhos.
 
-## Adaptação
+## Layout e navegação
 
-- `Adw.NavigationSplitView`: 200–240px no modo amplo; 68px no modo compacto.
-- `layout_mode(width)` aplica `.panel-compact-sidebar` abaixo de 1366px.
-- `Gtk.Settings:gtk-enable-animations == False` aplica `.panel-reduced-motion`.
-- Todas as páginas usam `Adw.Clamp`; terminal e tabelas aproveitam a largura disponível.
+- Sidebar: 232–248px no modo amplo (alvo 240px). Rail compacto de ~72px somente abaixo de 1120px.
+- `layout_mode(width)` retorna `wide` até 1120px e `compact` abaixo disso; aplica `.panel-compact-sidebar` e `.panel-compact` no conteúdo.
+- Navegação (`panel-nav`): sem borda, fundo transparente, raio 8px, hover sutil; ativo usa `.panel-nav-active`, superfície discreta, acento e marcador vertical (`panel-nav-marker`).
+- Barra superior: `Adw.HeaderBar` compacta, sem pill de status global.
+- Status global unificado: vive no rodapé da sidebar (`panel-sidebar-footer`), não em barra inferior.
+
+## Páginas
+
+- Visão geral: cabeçalho + tira de status + linhas de ferramentas (`panel-tool-row-quick`).
+- Ações: lista vertical (`panel-tool-row-list`) com divisores de 1px, sem grade de cartões.
+- Terminal: uma superfície principal (`panel-terminal`) com cabeçalho fino (`panel-terminal-header`), saída `panel-terminal-view` e entrada integrada (`panel-terminal-input`).
+- Configurações: grupos (`panel-setting-group`) e linhas (`panel-setting-row`) separadas por divisores; sem cartões aninhados.
+- Sobre: composição centralizada (`panel-about`) com detalhes em linhas (`panel-about-row`).
+
+## Botões e estados
+
+- Primário (`.panel-tool-action`, `suggested-action`): acento sólido, texto `panel_on_accent`, altura mínima 30px, padding horizontal 12px, raio 8px.
+- Flat: sem fundo até hover; hover usa superfície sutil.
+- Foco: `:focus-visible` com contorno de acento suave (`panel-focus`).
+- Estados de ferramenta: `panel-tool-status-ok/running/error`.
+- Estados de atualização: `panel-update-state-ok/available/error`.
+
+## Superfícies e divisores
+
+- Poucas superfícies: fundo, sidebar, conteúdo, uma superfície de terminal e grupos/linhas.
+- Divisores por `border-bottom`/`border-top` de 1px com `alpha(@panel_border, ...)`.
+- Sem cartões aninhados, sem quadrados preenchidos atrás de ícones, sem clamp estreito.
 
 ## Verificação
 
-- `python3 -m unittest tests.test_theme_tokens tests.test_visual_language -v`
-- `python3 -m compileall -q app painel.py`
-- Execução real da janela e inspeção das cinco páginas em várias resoluções.
+- `python3 -m unittest discover -s tests -v`
+- `python3 -m compileall -q painel.py app`
+- Execução real da janela e inspeção das cinco páginas em 1920×1080, 1600×900, 1366×768, 1280×720 e 1024×600.

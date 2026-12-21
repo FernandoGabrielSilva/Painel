@@ -45,6 +45,12 @@ class PageCompositionTest(unittest.TestCase):
                       "_update_now_btn", "_open_backups_btn", "_update_spinner", "_about_theme_value"):
             self.assertIn(token, source, token)
 
+    def test_design_system_documents_new_language(self) -> None:
+        text = Path("docs/design-system.md").read_text(encoding="utf-8")
+        for token in ("CHARCOAL_BIAS", "panel-sidebar-footer", "panel-tool-row", "panel-setting-row",
+                      "232", "1120", "120ms", "220ms", "scale"):
+            self.assertIn(token, text)
+
 
 if __name__ == "__main__":
     unittest.main()
