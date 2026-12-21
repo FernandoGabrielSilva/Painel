@@ -1,64 +1,57 @@
 # Design System — Painel System Tools
 
-## Base atual
+## Base
 
-A interface é Rust (`gtk4` + `libadwaita`), construída em `src/window.rs`. Não há componentes Web,
-React ou Python. `app/theme.css` é a única folha de estilo da aplicação; `src/theme.rs` injeta as
-cores antes dela com `@define-color panel_*`.
+A aplicação é Python + GTK 4 + libadwaita (`app/`). `app/theme.py` resolve as cores do sistema (Noctalia, GTK/Adwaita) e publica todos os tokens `@panel_*`; `app/theme.css` é a única folha de estilos e consome somente esses tokens.
 
-## Paleta
+## Tokens e profundidade
 
- fixa e opaca; nenhuma superfície usa transparência ou mostra o wallpaper.
+Nenhuma cor de superfície é literal. `SystemColors.token_definitions()` deriva os tokens de `@window_bg_color`, `@card_bg_color`, `@view_bg_color`, `@window_fg_color`, `@accent_color`, `@error_color`, `@warning_color` e `@success_color` usando `shade()`, `mix()`, `lighter()` e `alpha()`.
 
-| Token | Valor |
+Camadas visuais:
+
+- Fundo: `panel_bg`.
+- Sidebar e barras: `panel_sidebar_bg`.
+- Superfície padrão: `panel_surface` / `panel_card_bg`.
+- Superfície elevada: `panel_surface_raised`, `panel_card_alt`, `panel_surface_alt`.
+- Superfície afundada/terminal: `panel_surface_sunken`, `panel_view_bg`.
+- Texto: `panel_fg`, `panel_fg_soft`, `panel_muted`, `panel_muted_soft`.
+- Bordas: `panel_border`, `panel_border_strong`.
+- Acento/estados: `panel_accent`, `panel_accent_hover`, `panel_on_accent`, `panel_error`, `panel_warning`, `panel_success` e variantes `*_bg`.
+
+## Contrato de classes
+
+| Grupo | Classes |
 |---|---|
-| `panel_bg` | `#171311` |
-| `panel_sidebar_bg` | `#211B18` |
-| `panel_card_bg` | `#29211D` |
-| `panel_card_alt` | `#322720` |
-| `panel_accent` | `#E6A17F` |
-| `panel_fg` | `#F5EDE7` |
-| `panel_muted` | `#A99A90` |
-| `panel_border` | `#44362F` |
+| Estrutura | `.panel-app-frame`, `.panel-sidebar`, `.panel-sidebar-scroll`, `.panel-statusbar` |
+| Identidade | `.panel-brand`, `.panel-brand-sub`, `.panel-brand-mark`, `.panel-logo` |
+| Navegação | `.panel-nav`, `.panel-nav-active`, `.panel-nav-icon`, `.panel-nav-label`, `.panel-nav-chevron`, `.panel-side-section` |
+| Status | `.panel-status-card`, `.panel-online-dot`, `.panel-online-label`, `.panel-theme-meta`, `.panel-mode-pill`, `.panel-status-ok`, `.panel-status-error`, `.panel-status-running`, `.panel-mode-ok`, `.panel-mode-error` |
+| Cabeçalho e conteúdo | `.panel-page-header`, `.panel-section-title`, `.panel-page-title`, `.panel-section-desc`, `.panel-page-desc`, `.panel-hero`, `.panel-eyebrow`, `.panel-hero-title`, `.panel-hero-desc`, `.panel-chip` |
+| Dashboard | `.panel-metric-grid`, `.panel-metric`, `.panel-metric-icon`, `.panel-metric-value`, `.panel-metric-label`, `.panel-metric-desc`, `.panel-quick` |
+| Ações | `.panel-action-card`, `.panel-card-icon`, `.panel-card-title`, `.panel-card-desc`, `.panel-card-meta`, `.panel-admin-badge`, `.panel-availability`, `.panel-status-line`, `.panel-cta`, `.panel-run-btn` |
+| Terminal | `.panel-terminal`, `.panel-terminal-header`, `.panel-terminal-title`, `.panel-terminal-view`, `.panel-terminal-input`, `.panel-terminal-chip`, `.panel-prompt`, `.panel-entry`, `.panel-term-dot-*` |
+| Configurações/Sobre | `.panel-settings-card`, `.panel-settings-row`, `.panel-update-state*`, `.panel-about-card`, `.panel-about-logo`, `.panel-about-value` |
+| Acessibilidade | `.panel-focus`, `:focus-visible`, `button:disabled`, `.panel-reduced-motion`, `.panel-compact-sidebar` |
 
-Tokens derivados (`panel_hover`, `panel_surface_sunken`, `panel_term_*`, etc.) ficam em
-`src/theme.rs`. Cores semânticas: `panel_success`, `panel_warning`, `panel_error`.
+Estados de linha: `.panel-status-line-ok`, `.panel-status-line-error`, `.panel-status-line-running`.
 
-O acento segue Noctalia quando `~/.config/gtk-4.0/noctalia.css` define `accent_color`; sem isso,
-usa `#E6A17F`. O esquema claro/escuro não é forçado.
+## Tipografia e espaçamento
 
-## CSS
+- Título de página: 23px/750; hero: 30px/750; corpo: 13–14px; metadados: 11–12px.
+- Escala: 4, 6, 8, 10, 12, 14, 16, 18, 20, 24px.
+- Terminal e valores técnicos usam família monoespaçada.
+- Sem títulos gigantes, cartões enormes ou espaços vazios excessivos.
 
-GTK 4.8 é o alvo mínimo. Por isso o CSS usa `@panel_*` com `@define-color`, não `var()` (custom
-properties só existem no GTK 4.16+) e não `@media (prefers-reduced-motion)` (GTK 4.20+). Durações
-são literais curtas: 150ms para hover/foco, 220ms para troca de página.
+## Adaptação
 
-## Layout
-
-- Janela: `AdwApplicationWindow`, 1180×760 por padrão. Sem `focus-out`, `hide-on-blur` ou atalho
-  de Print: perder foco não fecha nem oculta a janela.
-- Sidebar: rail de **168px** (`GtkScrolledWindow` com `width_request`/`min_content_width` e
-  `hexpand = false`). Este último é obrigatório: `GtkScrolledWindow` expande horizontalmente por
-  padrão e, sem ele, dividia a janela com o conteúdo.
-- Marca com logo ícone, separador, nav ícone + rótulo (`ellipsize`), item ativo com fundo elevado e
-  borda de acento, cartão de status fixo na base com dois atalhos em ícone.
-- Conteúdo: `GtkStack` com transição slide de 220ms; cabeçalho e status bar permanecem fixos.
-- Páginas: Visão geral (hero + stats + acesso rápido), Ações (cartões largos), Terminal (saída
-  expansível + entrada fixa), Configurações (idioma/atualizações), Sobre (cartão único).
-
-## Componentes e estados
-
-- Cartões: `.panel-stat`, `.panel-quick`, `.panel-action-card`, `.panel-settings-card` — mesma
-  superfície, borda e raio.
-- Botões: primário com `.suggested-action`/`.panel-run-btn`; secundário com `.flat`.
-- Estados: hover, foco (`border-color` de acento), desabilitado e selecionado tratados da mesma
-  forma em nav, cartões e botões. Terminal cobre idle, executando, sucesso e erro via
-  `.panel-status-line-*`.
-- Menus: `GtkDropdown`/`popover` com fundo opaco de cartão, borda visível e linha selecionada em
-  acento.
+- `Adw.NavigationSplitView`: 200–240px no modo amplo; 68px no modo compacto.
+- `layout_mode(width)` aplica `.panel-compact-sidebar` abaixo de 1366px.
+- `Gtk.Settings:gtk-enable-animations == False` aplica `.panel-reduced-motion`.
+- Todas as páginas usam `Adw.Clamp`; terminal e tabelas aproveitam a largura disponível.
 
 ## Verificação
 
-`cargo build --release` + execução da janela. Capturas por `grim` confirmaram: sidebar 168px com
-`#211B18`, conteúdo `#171311`, cards `#29211D`, terminal `#120F0D`, e janela ainda mapeada após
-perda de foco.
+- `python3 -m unittest tests.test_theme_tokens tests.test_visual_language -v`
+- `python3 -m compileall -q app painel.py`
+- Execução real da janela e inspeção das cinco páginas em várias resoluções.

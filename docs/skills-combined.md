@@ -1,24 +1,28 @@
 # Skills Combinadas de Design — Painel
 
-Fluxo usado: `ui-styling` → `ui-ux-pro-max` → `ui-visual-composition`. `unslop`, `editing-skill`,
-`hallmark`, `impeccable`, `ponytail` e `modern-web-guidance` revisam o resultado.
+Fluxo aplicado: `ui-styling` → `ui-ux-pro-max` → `ui-visual-composition`.
+
+## Tokens de movimento
+
+| Uso | Duração | Easing |
+|---|---|---|
+| Hover/foco | 120ms | `ease-out` |
+| Feedback de estado | 180ms | `ease-out` |
+| Troca de página | 220ms | `ease-in-out` |
+| Movimento reduzido | 0ms | — |
+
+As durações vivem em constantes Python e em transições literais no CSS (GTK 4.8 não suporta custom properties nem `@media`).
 
 ## Aplicação no projeto
 
-- **ui-styling**: componentes GTK reutilizados (`GtkStack`, `GtkScrolledWindow`, `GtkDropdown`),
-  cartões com uma só classe visual, estados de hover/foco/seleção/desabilitado, terminal e status
-  com cores semânticas. Sem `window.alert/confirm/prompt` e sem biblioteca de UI paralela.
-- **ui-ux-pro-max**: transição de 220ms entre páginas, feedback imediato nas ações, hover de 150ms,
-  toasts e saída ANSI com significado. Nenhuma animação decorativa. Movimento reduzido não é
-  declarado em CSS porque o alvo mínimo é GTK 4.8 (media queries exigem 4.20).
-- **ui-visual-composition**: cores centralizadas como `@panel_*` em `src/theme.rs`; escala fixa de
-  superfícies, bordas e texto em `app/theme.css`; hierarquia sidebar → hero → ações → terminal;
-  rail compacto de 168px com `hexpand = false` para não dividir a janela com o conteúdo.
+- **ui-styling**: componentes GTK nativos (`Adw.NavigationSplitView`, `Gtk.Stack`, `Gtk.FlowBox`, `Adw.Clamp`, `Gtk.DropDown`, `Adw.Toast`) e estados de loading/sucesso/erro/vazio consistentes.
+- **ui-ux-pro-max**: transições curtas entre páginas, feedback imediato nas ações,spinner, toasts e saída ANSI com significado. Nenhuma animação decorativa; foco visível sempre presente.
+- **ui-visual-composition**: hierarquia sidebar → página → cartões; tokens `@panel_*` centralizados em `app/theme.py`; escala única de superfícies, bordas, texto e espaçamento em `app/theme.css`.
 
 ## Regras para mudanças visuais
 
-1. Mude `src/theme.rs` para cor nova; mude `app/theme.css` para forma/espaçamento.
-2. Não use `var()` nem `@media` em CSS: o projeto suporta GTK 4.8.
-3. Todo componente novo reusa `.panel-*` existente ou recebe uma classe única documentada em
-   `docs/design-system.md`.
-4. Verifique com `cargo build --release` e captura da janela; confirme páginas, menus e foco.
+1. Cor nova: adicionar token em `app/theme.py` e usá-lo no CSS; nunca escrever hex em `app/theme.css`.
+2. Forma/espaçamento: alterar `app/theme.css` com classes documentadas em `docs/design-system.md`.
+3. Estado novo: implementar em Python e estilizar com as classes `.panel-*` existentes ou documentar a nova.
+4. Movimento: respeitar `Gtk.Settings:gtk-enable-animations`; nunca exceder 220ms.
+5. Verificar com `python3 -m unittest discover -s tests -v` e execução real da janela.
