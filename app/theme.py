@@ -246,6 +246,18 @@ DERIVED_TOKENS: frozenset[str] = frozenset(
     }
 )
 
+CHARCOAL_BIAS: dict[str, str] = {
+    "bg": "#11100f",
+    "sidebar": "#171513",
+    "surface": "#1c1917",
+    "raised": "#24201d",
+    "fg": "#f2ece7",
+    "muted": "#a69b92",
+    "border": "#38312c",
+    "accent": "#e9a27f",
+    "accent_hover": "#f2b18f",
+}
+
 
 def _css_color(value: str, fallback: str) -> str:
     return value if _COLOR.fullmatch(value) else fallback
@@ -335,12 +347,15 @@ class SystemColors:
 
     def token_definitions(self) -> dict[str, str]:
         """Todos os tokens @panel_* derivados do tema GTK/Noctalia."""
-        accent = _css_color(self.accent, "@accent_color")
+        accent_fallback = CHARCOAL_BIAS["accent"] if self.dark else "@accent_color"
+        accent = _css_color(self.accent, accent_fallback)
         on_accent = _css_color(self.on_accent, "@accent_fg_color")
+        if self.dark and not self.accent:
+            on_accent = _css_color(self.on_accent, _contrast_text(accent_fallback))
         error = _css_color(self.error, "@error_color")
         warning = _css_color(self.warning, "@warning_color")
         success = _css_color(self.success, "@success_color")
-        return {
+        tokens = {
             "panel_accent": accent,
             "panel_accent_hover": f"lighter({accent})",
             "panel_on_accent": on_accent,
@@ -377,6 +392,23 @@ class SystemColors:
             "panel_term_cyan": "mix(@accent_color, @view_fg_color, 0.35)",
             "panel_term_magenta": "mix(@accent_color, @view_fg_color, 0.55)",
         }
+        if self.dark:
+            tokens.update(
+                {
+                    "panel_bg": f"mix(@window_bg_color, {CHARCOAL_BIAS['bg']}, 0.65)",
+                    "panel_sidebar_bg": f"mix(shade(@window_bg_color, 0.97), {CHARCOAL_BIAS['sidebar']}, 0.65)",
+                    "panel_surface": f"mix(@card_bg_color, {CHARCOAL_BIAS['surface']}, 0.65)",
+                    "panel_surface_raised": f"mix(shade(@card_bg_color, 1.12), {CHARCOAL_BIAS['raised']}, 0.65)",
+                    "panel_card_bg": f"mix(shade(@card_bg_color, 1.02), {CHARCOAL_BIAS['surface']}, 0.65)",
+                    "panel_card_alt": f"mix(shade(@card_bg_color, 1.08), {CHARCOAL_BIAS['raised']}, 0.65)",
+                    "panel_view_bg": f"mix(@view_bg_color, {CHARCOAL_BIAS['bg']}, 0.65)",
+                    "panel_surface_sunken": f"mix(shade(@window_bg_color, 0.90), {CHARCOAL_BIAS['bg']}, 0.8)",
+                    "panel_muted": "mix(@window_fg_color, @window_bg_color, 0.30)",
+                    "panel_muted_soft": "mix(@window_fg_color, @window_bg_color, 0.38)",
+                    "panel_border": "mix(@window_fg_color, @window_bg_color, 0.12)",
+                }
+            )
+        return tokens
 
     def css_definitions(self) -> str:
         """Tokens próprios. Sem cor fixa: ausência cai para variáveis do tema GTK."""

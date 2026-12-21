@@ -34,6 +34,19 @@ DERIVED_TOKENS = frozenset(
     }
 )
 
+CHARCOAL_TOKENS = frozenset(
+    {
+        "panel_bg",
+        "panel_sidebar_bg",
+        "panel_surface",
+        "panel_surface_raised",
+        "panel_card_bg",
+        "panel_card_alt",
+        "panel_view_bg",
+        "panel_surface_sunken",
+    }
+)
+
 OLD_LITERALS = (
     "#171311",
     "#211B18",
@@ -55,12 +68,47 @@ class ThemeTokenTest(unittest.TestCase):
         self.assertLessEqual(used, theme.TOKEN_NAMES)
 
     def test_derived_tokens_use_gtk_color_expressions(self) -> None:
-        values = theme.SystemColors().token_definitions()
-        expressions = ("shade(", "mix(", "lighter(", "alpha(")
-        for name in DERIVED_TOKENS:
-            value = values[name]
-            self.assertNotIn("#", value, name)
-            self.assertTrue(any(expr in value for expr in expressions), (name, value))
+        for dark in (True, False):
+            values = theme.SystemColors(dark=dark).token_definitions()
+            expressions = ("shade(", "mix(", "lighter(", "alpha(")
+            for name in DERIVED_TOKENS:
+                value = values[name]
+                if dark and name in CHARCOAL_TOKENS:
+                    self.assertIn("mix(", value, f"{name} dark={dark}")
+                    self.assertTrue(
+                        any(anchor in value for anchor in theme.CHARCOAL_BIAS.values()),
+                        f"{name} dark={dark}: {value}",
+                    )
+                    continue
+                if dark and name == "panel_accent_hover":
+                    self.assertIn("lighter(", value, f"{name} dark={dark}")
+                    self.assertIn(theme.CHARCOAL_BIAS["accent"], value, f"{name} dark={dark}")
+                    continue
+                self.assertNotIn("#", value, f"{name} dark={dark}")
+                self.assertTrue(any(expr in value for expr in expressions), (name, dark, value))
+
+    def test_dark_tokens_are_calibrated_to_charcoal(self) -> None:
+        values = theme.SystemColors(dark=True).token_definitions()
+        for name in CHARCOAL_TOKENS:
+            self.assertIn("mix(", values[name], name)
+            self.assertTrue(any(v in values[name] for v in theme.CHARCOAL_BIAS.values()), name)
+        self.assertIn("#e9a27f", values["panel_accent"])
+
+    def test_accent_fallback_is_charcoal_peach_in_dark_mode(self) -> None:
+        dark = theme.SystemColors(dark=True).token_definitions()
+        light = theme.SystemColors(dark=False).token_definitions()
+        self.assertEqual(dark["panel_accent"], "#e9a27f")
+        self.assertEqual(light["panel_accent"], "@accent_color")
+        self.assertEqual(dark["panel_accent_hover"], "lighter(#e9a27f)")
+
+    def test_dynamic_accent_still_wins(self) -> None:
+        values = theme.SystemColors(accent="#123456", dark=True).token_definitions()
+        self.assertEqual(values["panel_accent"], "#123456")
+
+    def test_secondary_text_contrast_is_stronger_in_dark_mode(self) -> None:
+        dark = theme.SystemColors(dark=True).token_definitions()["panel_muted"]
+        light = theme.SystemColors(dark=False).token_definitions()["panel_muted"]
+        self.assertNotEqual(dark, light)
 
     def test_css_definitions_have_no_hardcoded_rust_palette(self) -> None:
         css = theme.SystemColors().css_definitions()
