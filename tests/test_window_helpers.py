@@ -96,6 +96,7 @@ class WindowHelperTest(unittest.TestCase):
             "_runner.stop()",
             "_runner.resize(*size)",
             "Gtk.ShortcutController",
+            "Gdk.ContentProvider.new_for_value(text)",
             "panel-reduced-motion",
             "panel-compact-sidebar",
             "_set_active_nav(key)",
