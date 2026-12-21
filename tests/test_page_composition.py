@@ -19,6 +19,19 @@ class PageCompositionTest(unittest.TestCase):
         actions = get_actions()
         self.assertEqual({a.id for a in actions}, {"wallpaper-engine", "sudo-pwfeedback"})
 
+    def test_terminal_wiring_preserved(self) -> None:
+        source = Path(window.__file__).read_text(encoding="utf-8")
+        for token in (
+            "_runner.run(action)", "_runner.send(text", "_runner.stop()", "_runner.resize(*size)",
+            "Gdk.ContentProvider.new_for_value(text)", "_sync_terminal_size",
+            "_on_minimize_toggled", "_on_stop_clicked", "_on_copy_clicked", "_on_clear_clicked",
+            "_on_entry_activate", "_on_send_clicked", "panel-terminal-input",
+        ):
+            self.assertIn(token, source, token)
+        self.assertEqual(source.count('css_classes=["panel-terminal-header"]'), 1)
+        self.assertNotIn("panel-terminal-chip", source)
+        self.assertIn("panel-terminal-actions", source)
+
 
 if __name__ == "__main__":
     unittest.main()

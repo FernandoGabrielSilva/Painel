@@ -354,55 +354,46 @@ class PanelWindow(Adw.ApplicationWindow):
     # ---- página: terminal -------------------------------------------------
 
     def _build_terminal_page(self) -> Gtk.Widget:
-        wrapper = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=14,
-            margin_start=24,
-            margin_end=24,
-            margin_top=20,
-            margin_bottom=20,
-            vexpand=True,
-        )
-        wrapper.append(self._build_page_header("terminal_title", "terminal_desc"))
-        wrapper.append(self._build_terminal())
-        return wrapper
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, vexpand=True)
+        page.append(section_header(self._t("terminal_title"), self._t("terminal_desc")))
+        page.append(self._build_terminal())
+        return self._build_content_page(page)
 
     def _build_terminal(self) -> Gtk.Widget:
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["panel-terminal"], vexpand=True)
-        chrome = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, css_classes=["panel-terminal-header"])
-        chrome_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin_start=12, margin_end=8, margin_top=6, margin_bottom=6, hexpand=True)
-        dots = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5, valign=Gtk.Align.CENTER)
-        for cls in ("panel-term-dot-red", "panel-term-dot-yellow", "panel-term-dot-green"):
-            dot = Gtk.Box(css_classes=["panel-term-dot", cls], valign=Gtk.Align.CENTER)
-            dot.set_size_request(9, 9)
-            dots.append(dot)
-        chrome_inner.append(dots)
-        self._terminal_output_label = Gtk.Label(label=self._t("terminal_output"), xalign=0, hexpand=True, css_classes=["panel-terminal-title"])
-        chrome_inner.append(self._terminal_output_label)
-        self._terminal_state = Gtk.Label(label=self._t("mode_idle"), css_classes=["panel-terminal-chip"])
-        chrome_inner.append(self._terminal_state)
-        self._minimize_button = Gtk.ToggleButton(icon_name="window-minimize-symbolic", tooltip_text=self._t("minimize_output"), css_classes=["flat", "panel-focus"], valign=Gtk.Align.CENTER)
+        terminal = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["panel-terminal"], vexpand=True)
+
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, css_classes=["panel-terminal-header"])
+        self._terminal_status_dot = status_dot("idle")
+        header.append(self._terminal_status_dot)
+        self._terminal_output_label = Gtk.Label(label=self._t("terminal_output"), xalign=0, hexpand=True)
+        self._terminal_output_label.add_css_class("panel-terminal-title")
+        header.append(self._terminal_output_label)
+        self._terminal_state = Gtk.Label(label=self._t("mode_idle"), css_classes=["panel-terminal-state"])
+        header.append(self._terminal_state)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4, css_classes=["panel-terminal-actions"])
+        self._minimize_button = Gtk.ToggleButton(icon_name="window-minimize-symbolic", tooltip_text=self._t("minimize_output"), css_classes=["flat", "panel-focus"])
         self._minimize_button.connect("toggled", self._on_minimize_toggled)
-        self._stop_button = Gtk.Button(icon_name="process-stop-symbolic", tooltip_text=self._t("stop_execution"), css_classes=["flat", "panel-focus"], valign=Gtk.Align.CENTER)
+        self._stop_button = Gtk.Button(icon_name="process-stop-symbolic", tooltip_text=self._t("stop_execution"), css_classes=["flat", "panel-focus"])
         self._stop_button.set_sensitive(False)
         self._stop_button.connect("clicked", self._on_stop_clicked)
-        self._copy_button = Gtk.Button(icon_name="edit-copy-symbolic", tooltip_text=self._t("copy_output"), css_classes=["flat", "panel-focus"], valign=Gtk.Align.CENTER)
+        self._copy_button = Gtk.Button(icon_name="edit-copy-symbolic", tooltip_text=self._t("copy_output"), css_classes=["flat", "panel-focus"])
         self._copy_button.connect("clicked", self._on_copy_clicked)
-        self._clear_button = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=self._t("clear_output"), css_classes=["flat", "panel-focus"], valign=Gtk.Align.CENTER)
+        self._clear_button = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=self._t("clear_output"), css_classes=["flat", "panel-focus"])
         self._clear_button.connect("clicked", self._on_clear_clicked)
         for button in (self._minimize_button, self._stop_button, self._copy_button, self._clear_button):
-            chrome_inner.append(button)
-        chrome.append(chrome_inner)
-        card.append(chrome)
+            actions.append(button)
+        header.append(actions)
+        terminal.append(header)
 
         self._log_view = Gtk.TextView(
             editable=False,
             cursor_visible=False,
             wrap_mode=Gtk.WrapMode.WORD_CHAR,
-            left_margin=14,
-            right_margin=14,
-            top_margin=10,
-            bottom_margin=10,
+            left_margin=12,
+            right_margin=12,
+            top_margin=12,
+            bottom_margin=12,
             vexpand=True,
             monospace=True,
             css_classes=["panel-terminal-view"],
@@ -411,24 +402,23 @@ class PanelWindow(Adw.ApplicationWindow):
         self._buffer.set_text(self._t("terminal_ready"))
         self._output_scroll = Gtk.ScrolledWindow(vexpand=True)
         self._output_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-        self._output_scroll.set_min_content_height(240)
+        self._output_scroll.set_min_content_height(260)
         self._output_scroll.set_child(self._log_view)
-        card.append(self._output_scroll)
+        terminal.append(self._output_scroll)
 
-        input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, css_classes=["panel-terminal-input"])
-        input_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin_start=12, margin_end=12, margin_top=6, margin_bottom=6, hexpand=True)
-        input_inner.append(Gtk.Label(label="$", css_classes=["panel-prompt"]))
+        input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, css_classes=["panel-terminal-input"])
+        prompt = Gtk.Label(label="$", css_classes=["panel-prompt"])
+        input_row.append(prompt)
         self._entry = Gtk.Entry(hexpand=True, placeholder_text=self._t("terminal_placeholder_idle"), css_classes=["panel-entry", "panel-focus"])
         self._entry.set_sensitive(False)
         self._entry.connect("activate", self._on_entry_activate)
-        self._send_button = Gtk.Button(label=self._t("send"), css_classes=["suggested-action", "panel-focus"])
+        self._send_button = Gtk.Button(label=self._t("send"), css_classes=["suggested-action", "panel-send-btn", "panel-focus"])
         self._send_button.set_sensitive(False)
         self._send_button.connect("clicked", self._on_send_clicked)
-        input_inner.append(self._entry)
-        input_inner.append(self._send_button)
-        input_row.append(input_inner)
-        card.append(input_row)
-        return card
+        input_row.append(self._entry)
+        input_row.append(self._send_button)
+        terminal.append(input_row)
+        return terminal
 
     # ---- página: configurações -------------------------------------------
 
@@ -719,15 +709,28 @@ class PanelWindow(Adw.ApplicationWindow):
         self._running = False
         self._active_action_id = None
         self._set_busy_ui(False)
+        terminal_dot = getattr(self, "_terminal_status_dot", None)
         if code == 0:
             if action_id:
                 self._set_action_status(action_id, self._t("done_success"), "ok")
             self._set_status(self._t("finished_ok"), "panel-status-ok", "success", self._t("mode_success"))
+            self._terminal_state.set_label(self._t("mode_success"))
+            self._terminal_state.set_css_classes(["panel-terminal-state", "panel-tool-status-ok"])
+            if isinstance(terminal_dot, Gtk.Widget):
+                for cls in ("panel-status-dot-idle", "panel-status-dot-ok", "panel-status-dot-running", "panel-status-dot-error"):
+                    terminal_dot.remove_css_class(cls)
+                terminal_dot.add_css_class("panel-status-dot-ok")
             self._toast(self._t("toast_ok"))
         else:
             if action_id:
                 self._set_action_status(action_id, self._t("failed_code", code=code), "error")
             self._set_status(self._t("finished_fail", code=code), "panel-status-error", "error", self._t("mode_error", code=code))
+            self._terminal_state.set_label(self._t("mode_error", code=code))
+            self._terminal_state.set_css_classes(["panel-terminal-state", "panel-tool-status-error"])
+            if isinstance(terminal_dot, Gtk.Widget):
+                for cls in ("panel-status-dot-idle", "panel-status-dot-ok", "panel-status-dot-running", "panel-status-dot-error"):
+                    terminal_dot.remove_css_class(cls)
+                terminal_dot.add_css_class("panel-status-dot-error")
             self._toast(self._t("toast_fail", code=code))
 
     # ---- helpers ---------------------------------------------------------
@@ -766,6 +769,11 @@ class PanelWindow(Adw.ApplicationWindow):
         if busy:
             classes.append("panel-tool-status-running")
         self._terminal_state.set_css_classes(classes)
+        terminal_dot = getattr(self, "_terminal_status_dot", None)
+        if isinstance(terminal_dot, Gtk.Widget):
+            for cls in ("panel-status-dot-idle", "panel-status-dot-ok", "panel-status-dot-running", "panel-status-dot-error"):
+                terminal_dot.remove_css_class(cls)
+            terminal_dot.add_css_class(f"panel-status-dot-{'running' if busy else 'idle'}")
         self._entry.set_placeholder_text(
             self._t("terminal_placeholder_running") if busy else self._t("terminal_placeholder_idle")
         )
