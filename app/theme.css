@@ -159,7 +159,7 @@ button:disabled {
 
 /* Conteúdo e hierarquia */
 .panel-page-header {
-  spacing: 4px;
+  margin-bottom: 2px;
 }
 
 .panel-section-title,
@@ -580,7 +580,7 @@ popover modelbutton:hover {
 }
 
 .panel-reduced-motion,
-.panel-reduced-motion * {
-  transition-duration: 0ms !important;
-  animation-duration: 0ms !important;
+.panel-reduced-motion.panel-reduced-motion * {
+  transition-duration: 0ms;
+  animation-duration: 0ms;
 }
