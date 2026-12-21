@@ -1,6 +1,6 @@
 # Painel — System Tools
 
-Aplicativo desktop para Linux em **Python + GTK 4 + libadwaita**, com **cores dinâmicas do sistema**, navegação lateral, páginas com transição suave e **terminal PTY real embutido**. Sem navegador e sem terminal externo.
+Aplicativo desktop para Linux em **Python + GTK 4 + libadwaita**, com **cores dinâmicas do sistema**, navegação lateral, páginas com transição suave e **terminal PTY real embutido**. Sem navegador e sem terminal externo. Python é a única implementação: não há Rust, Cargo ou binário compilado.
 
 ## Cores dinâmicas (prioridade máxima)
 
@@ -16,12 +16,12 @@ A origem detectada aparece na sidebar (`Tema: Noctalia (GTK)`, `Adwaita`, etc.).
 
 ## Interface
 
-- **Sidebar** com identidade `PAINEL / SYSTEM TOOLS`, navegação (Visão geral, Ações, Terminal), item ativo na cor de destaque e cartão discretamente indicando o tema.
+- **Sidebar** com identidade `PAINEL / SYSTEM TOOLS`, navegação (Visão geral, Ações, Terminal, Configurações, Sobre), item ativo na cor de destaque e cartão discretamente indicando o tema. Atalhos `Ctrl+1` a `Ctrl+5` trocam de página.
 - **Visão geral**: hero, indicadores e acesso rápido às duas ferramentas.
 - **Ações**: cards adaptáveis (FlowBox, 1 ou 2 colunas conforme a largura), ícones maiores, badge `ADMIN`, spinner e CTA.
 - **Terminal**: fundo integrado ao tema, fonte monoespaçada, prompt destacado, cores ANSI vindas do tema, botões **minimizar / parar / copiar / limpar**, rolagem automática e entrada interativa para senha do sudo.
 - **Barra de status** com pill de modo: `ocioso → executando → sucesso/erro`.
-- Transições de página (slide 220ms) e hover/foco com 150ms, respeitando movimento reduzido do GTK.
+- Transições de página (slide 220ms) e hover/foco com 120ms, respeitando movimento reduzido do GTK.
 
 ## Rodar
 
@@ -37,6 +37,8 @@ python3 /caminho/para/Painel/painel.py
 
 Se faltar GTK 4/libadwaita, o app mostra o comando exato para sua distro. Também há `./scripts/install-deps.sh`.
 
+Para desenvolvimento: `./scripts/dev.sh`. Para instalar no usuário: `./scripts/install-local.sh` (cria `~/.local/bin/painel`).
+
 ## Ações (apenas as 2 pedidas)
 
 1. **Instalar Wallpaper Engine (KDE + Noctalia)** — `app/scripts/install-wallpaper-engine.sh`. Baixa o portable do `linux-wallpaperengine-kde`, instala em `~/.local/share/linux-wallpaperengine-kde`, verifica os assets da Steam e configura o plugin W Engine do Noctalia. Dependências via `pacman`/`apt`/`dnf`/`zypper`.
@@ -45,9 +47,12 @@ Se faltar GTK 4/libadwaita, o app mostra o comando exato para sua distro. També
 ## Estrutura
 
 ```
-painel.py             # launcher
-run.sh                # atalho
-scripts/install-deps.sh
+painel.py             # launcher Python
+run.sh                # atalho para python3 painel.py
+scripts/
+  dev.sh              # atalho de desenvolvimento
+  install-deps.sh
+  install-local.sh    # instala launcher em ~/.local/bin
 app/
   main.py             # Adw.Application
   window.py           # páginas, sidebar, cards, terminal, ANSI
@@ -55,11 +60,15 @@ app/
   theme.css           # estilos usando apenas tokens @panel_*
   runner.py           # PTY + stream de saída + entrada
   actions.py          # registro das ações
+  config.py           # configuração persistida
+  i18n.py             # strings pt_BR / en_US
+  updater.py          # checagem, backup e atualização
   scripts/            # scripts embutidos
+tests/                # unittest (stdlib)
 docs/                 # design system e padrões visuais
-.github/workflows/    # CI
+.github/workflows/    # CI e releases Python-only
 ```
 
 ## CI (GitHub)
 
-`.github/workflows/ci.yml`: ShellCheck nos scripts, `compileall` e `ruff` no Python.
+`.github/workflows/ci.yml`: ShellCheck nos scripts, `python3 -m compileall` e `python3 -m unittest discover -s tests -v` em Arch, Debian e Fedora. `.github/workflows/release.yml`: empacota `painel.py` + `app/` com dependências Python/GTK para .deb, .rpm, Arch e AppImage.

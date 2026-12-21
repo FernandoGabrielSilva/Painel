@@ -27,14 +27,14 @@ jobs:
         run: |
           set -eu
           if command -v pacman >/dev/null 2>&1; then
-            pacman -Syu --noconfirm --needed git bash ca-certificates tar xz curl pkgconf gtk4 libadwaita rust
+            pacman -Syu --noconfirm --needed git bash ca-certificates tar xz curl python3 python-gobject gtk4 libadwaita
           elif command -v apt-get >/dev/null 2>&1; then
             export DEBIAN_FRONTEND=noninteractive
             apt-get update
-            apt-get install -y --no-install-recommends git bash ca-certificates tar xz-utils curl pkg-config libgtk-4-dev libadwaita-1-dev cargo rustc
+            apt-get install -y --no-install-recommends git bash ca-certificates tar xz-utils curl python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
           elif command -v dnf >/dev/null 2>&1; then
             dnf -y makecache
-            dnf -y install git bash ca-certificates tar gzip xz findutils curl pkgconf-pkg-config gtk4-devel libadwaita-devel cargo rust
+            dnf -y install git bash ca-certificates tar gzip xz findutils curl python3 python3-gobject gtk4 libadwaita
           else
             echo "Unsupported package manager" >&2
             exit 1
@@ -42,34 +42,6 @@ jobs:
           if command -v git >/dev/null 2>&1; then
             git config --global --add safe.directory '*'
           fi
-
-      - name: Ensure modern Rust
-        run: |
-          set -eu
-          need_rustup=0
-          if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
-            need_rustup=1
-          else
-            rv=$(rustc --version | awk '{print $2}')
-            major=$(echo "$rv" | cut -d. -f1)
-            minor=$(echo "$rv" | cut -d. -f2)
-            if [ "${major:-0}" -eq 1 ] && [ "${minor:-0}" -lt 74 ]; then
-              need_rustup=1
-            fi
-          fi
-          if [ "$need_rustup" -eq 1 ]; then
-            echo "Installing rustup toolchain..."
-            export RUSTUP_INIT_SKIP_PATH_CHECK=yes
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          fi
-          export PATH="$HOME/.cargo/bin:$PATH"
-          if command -v rustup >/dev/null 2>&1; then
-            rustup default stable
-          fi
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH" 2>/dev/null || true
-          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$GITHUB_ENV" 2>/dev/null || true
-          cargo --version
-          rustc --version
 
       - name: Install ShellCheck
         run: |
@@ -105,9 +77,8 @@ jobs:
           fi
           shellcheck -S warning app/scripts/*.sh scripts/*.sh run.sh
 
-      - name: Cargo check
-        run: |
-          export PATH="$HOME/.cargo/bin:/usr/local/bin:/usr/bin:$PATH"
-          cargo --version
-          rustc --version
-          cargo check
+      - name: Python compile
+        run: python3 -m compileall -q painel.py app
+
+      - name: Python tests
+        run: python3 -m unittest discover -s tests -v

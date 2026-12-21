@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Install deps
         run: |
-          pacman -Syu --noconfirm --needed git bash ca-certificates tar xz pkgconf gtk4 libadwaita rust
+          pacman -Syu --noconfirm --needed git bash ca-certificates tar xz python3 python-gobject gtk4 libadwaita
       - name: Checkout
         env:
           REPO: ${{ github.repository }}
@@ -37,13 +37,14 @@ jobs:
       - name: Build
         run: |
           set -eu
-          cargo build --release
-          mkdir -p pkg/painel/usr/bin pkg/painel/usr/share/painel/app pkg/painel/usr/share/painel/scripts pkg/painel/usr/share/applications
-          install -Dm755 target/release/painel pkg/painel/usr/bin/painel
-          install -Dm644 app/theme.css pkg/painel/usr/share/painel/app/theme.css
-          install -Dm755 app/scripts/install-wallpaper-engine.sh pkg/painel/usr/share/painel/scripts/install-wallpaper-engine.sh
-          install -Dm755 app/scripts/enable-sudo-pwfeedback.sh pkg/painel/usr/share/painel/scripts/enable-sudo-pwfeedback.sh
+          ROOT=pkg/painel/usr/share/painel
+          mkdir -p pkg/painel/usr/bin "$ROOT/app" pkg/painel/usr/share/applications
+          install -Dm644 painel.py "$ROOT/painel.py"
+          cp -a app/. "$ROOT/app/"
+          find "$ROOT/app" -type d -name __pycache__ -prune -exec rm -rf {} +
           install -Dm644 io.github.fernandogabrielsilva.painel.desktop pkg/painel/usr/share/applications/io.github.fernandogabrielsilva.painel.desktop
+          printf '%s\n' '#!/usr/bin/env bash' 'exec python3 /usr/share/painel/painel.py "$@"' > pkg/painel/usr/bin/painel
+          chmod +x pkg/painel/usr/bin/painel
           mkdir -p dist
           tar -C pkg/painel -czf "dist/painel-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" .
       - uses: actions/upload-artifact@v4
@@ -74,7 +75,7 @@ jobs:
           Priority: optional
           Architecture: amd64
           Maintainer: Fernando Gabriel Silva
-          Depends: libgtk-4-1, libadwaita-1-0
+          Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libgtk-4-1, libadwaita-1-0
           Description: GTK4/libadwaita system tools panel
           EOF
           sed -i 's/^          //' build/deb/DEBIAN/control
@@ -111,6 +112,8 @@ jobs:
           pkgdesc = GTK4/libadwaita system tools panel
           arch = x86_64
           size = ${SIZE}
+          depend = python3
+          depend = python-gobject
           depend = gtk4
           depend = libadwaita
           EOF
@@ -147,7 +150,7 @@ jobs:
           Summary:        GTK4/libadwaita system tools panel
           License:        MIT
           BuildArch:      x86_64
-          Requires:       gtk4 libadwaita
+          Requires:       python3 python3-gobject gtk4 libadwaita
 
           %description
           GTK4/libadwaita system tools panel.
@@ -190,9 +193,8 @@ jobs:
           cat > "${APPDIR}/AppRun" <<'APP'
           #!/usr/bin/env bash
           HERE="$(dirname "$(readlink -f "${0}")")"
-          export PAINEL_SCRIPTS_DIR="${HERE}/usr/share/painel/scripts"
           export PAINEL_THEME_CSS="${HERE}/usr/share/painel/app/theme.css"
-          exec "${HERE}/usr/bin/painel" "$@"
+          exec python3 "${HERE}/usr/share/painel/painel.py" "$@"
           APP
           chmod +x "${APPDIR}/AppRun"
           mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
