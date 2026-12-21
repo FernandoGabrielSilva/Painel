@@ -32,6 +32,19 @@ class PageCompositionTest(unittest.TestCase):
         self.assertNotIn("panel-terminal-chip", source)
         self.assertIn("panel-terminal-actions", source)
 
+    def test_settings_and_about_have_no_card_containers(self) -> None:
+        source = Path(window.__file__).read_text(encoding="utf-8")
+        for forbidden in ("panel-settings-card", "panel-about-card", "panel-settings-row"):
+            self.assertNotIn(forbidden, source)
+        self.assertIn("setting_row(", source)
+        self.assertIn("panel-setting-group", source)
+
+    def test_settings_and_about_preserve_runtime_widgets(self) -> None:
+        source = Path(window.__file__).read_text(encoding="utf-8")
+        for token in ("_lang_dropdown", "_version_label", "_update_status_value", "_check_update_btn",
+                      "_update_now_btn", "_open_backups_btn", "_update_spinner", "_about_theme_value"):
+            self.assertIn(token, source, token)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -423,60 +423,60 @@ class PanelWindow(Adw.ApplicationWindow):
     # ---- página: configurações -------------------------------------------
 
     def _build_settings_page(self) -> Gtk.Widget:
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_start=24, margin_end=24, margin_top=20, margin_bottom=24)
-        content.append(self._build_page_header("settings_title", "settings_desc"))
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        page.append(section_header(self._t("settings_title"), self._t("settings_desc")))
 
-        lang_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["panel-settings-card"])
-        lang_inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=16, margin_end=16, margin_top=14, margin_bottom=14)
-        self._lang_section_title = Gtk.Label(label=self._t("language_section"), xalign=0, css_classes=["panel-card-title"])
-        self._lang_section_desc = Gtk.Label(label=self._t("language_section_desc"), xalign=0, wrap=True, css_classes=["panel-section-desc"])
-        lang_inner.append(self._lang_section_title)
-        lang_inner.append(self._lang_section_desc)
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, css_classes=["panel-settings-row"])
-        self._lang_label = Gtk.Label(label=self._t("language_label"), xalign=0, hexpand=True, css_classes=["panel-card-meta"])
+        # Idioma
+        lang_group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, css_classes=["panel-setting-group"])
+        lang_group.append(Gtk.Label(label=self._t("language_section"), xalign=0, css_classes=["panel-setting-group-title"]))
         self._lang_model = Gtk.StringList.new([lang.name for lang in LANGUAGES])
         self._lang_dropdown = Gtk.DropDown(model=self._lang_model, css_classes=["panel-focus"])
-        self._lang_dropdown.set_size_request(240, -1)
+        self._lang_dropdown.set_size_request(220, -1)
         codes = [lang.code for lang in LANGUAGES]
         try:
             self._lang_dropdown.set_selected(codes.index(self._lang))
         except ValueError:
             self._lang_dropdown.set_selected(0)
         self._lang_dropdown.connect("notify::selected", self._on_language_changed)
-        row.append(self._lang_label)
-        row.append(self._lang_dropdown)
-        lang_inner.append(row)
-        lang_card.append(lang_inner)
-        content.append(lang_card)
+        lang_row = setting_row(self._t("language_label"), self._t("language_section_desc"), self._lang_dropdown)
+        lang_group.append(lang_row)
+        self._setting_rows = [(lang_row, "language_label", "language_section_desc")]
+        page.append(lang_group)
 
-        upd_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["panel-settings-card"])
-        upd_inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=16, margin_end=16, margin_top=14, margin_bottom=14)
-        self._upd_section_title = Gtk.Label(label=self._t("updates_section"), xalign=0, css_classes=["panel-card-title"])
-        self._upd_section_desc = Gtk.Label(label=self._t("updates_section_desc"), xalign=0, wrap=True, css_classes=["panel-section-desc"])
-        upd_inner.append(self._upd_section_title)
-        upd_inner.append(self._upd_section_desc)
+        # Atualizações
+        upd_group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, css_classes=["panel-setting-group"])
+        upd_group.append(Gtk.Label(label=self._t("updates_section"), xalign=0, css_classes=["panel-setting-group-title"]))
 
-        version_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, css_classes=["panel-settings-row"])
-        self._version_label = Gtk.Label(label=self._t("version_label", version=current_version()), xalign=0, hexpand=True, css_classes=["panel-card-meta"])
-        version_row.append(self._version_label)
-        upd_inner.append(version_row)
+        self._version_label = Gtk.Label(label=self._t("version_label", version=current_version()), xalign=1, css_classes=["panel-setting-detail"])
+        version_row = setting_row(self._t("about_version"), self._t("updates_section_desc"), self._version_label)
+        upd_group.append(version_row)
+        self._setting_rows.append((version_row, "about_version", "updates_section_desc"))
 
-        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, css_classes=["panel-settings-row"])
-        self._update_status_prefix = Gtk.Label(label=self._t("update_status_label") + ":", xalign=0, css_classes=["panel-card-meta"])
-        self._update_status_value = Gtk.Label(label=self._t("update_not_checked"), xalign=0, hexpand=True, wrap=True, css_classes=["panel-update-state"])
-        status_row.append(self._update_status_prefix)
-        status_row.append(self._update_status_value)
-        upd_inner.append(status_row)
-        self._last_check_label = Gtk.Label(label=self._t("last_checked", value=self._t("never")), xalign=0, css_classes=["panel-card-meta"])
-        self._backup_label = Gtk.Label(label="", xalign=0, wrap=True, css_classes=["panel-card-meta"])
+        status_control = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self._update_status_dot = status_dot("idle")
+        self._update_status_value = Gtk.Label(label=self._t("update_not_checked"), xalign=0, wrap=True, css_classes=["panel-updates-status"])
+        status_control.append(self._update_status_dot)
+        status_control.append(self._update_status_value)
+        status_row = setting_row(self._t("update_status_label"), self._t("updates_auto_backup"), status_control)
+        upd_group.append(status_row)
+        self._setting_rows.append((status_row, "update_status_label", "updates_auto_backup"))
+
+        self._last_check_label = Gtk.Label(label=self._t("last_checked", value=self._t("never")), xalign=0, wrap=True, css_classes=["panel-setting-detail"])
+        last_row = setting_row(self._t("status_system"), "", self._last_check_label)
+        upd_group.append(last_row)
+        self._setting_rows.append((last_row, "status_system", ""))
+
+        self._backup_label = Gtk.Label(label="", xalign=0, wrap=True, css_classes=["panel-setting-detail"])
         self._backup_label.set_visible(False)
-        upd_inner.append(self._last_check_label)
-        upd_inner.append(self._backup_label)
+        upd_group.append(self._backup_label)
 
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin_top=4)
-        self._check_update_btn = Gtk.Button(label=self._t("check_updates"), css_classes=["panel-run-btn", "panel-focus"])
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        actions.set_halign(Gtk.Align.START)
+        actions.set_margin_top(12)
+        actions.set_margin_bottom(8)
+        self._check_update_btn = Gtk.Button(label=self._t("check_updates"), css_classes=["suggested-action", "panel-focus"])
         self._check_update_btn.connect("clicked", self._on_check_updates)
-        self._update_now_btn = Gtk.Button(label=self._t("update_now"), css_classes=["suggested-action", "panel-focus"])
+        self._update_now_btn = Gtk.Button(label=self._t("update_now"), css_classes=["flat", "panel-focus"])
         self._update_now_btn.set_sensitive(False)
         self._update_now_btn.connect("clicked", self._on_update_now)
         self._open_backups_btn = Gtk.Button(label=self._t("open_backups"), css_classes=["flat", "panel-focus"])
@@ -485,43 +485,43 @@ class PanelWindow(Adw.ApplicationWindow):
         self._update_spinner.set_size_request(16, 16)
         for widget in (self._check_update_btn, self._update_now_btn, self._open_backups_btn, self._update_spinner):
             actions.append(widget)
-        upd_inner.append(actions)
-        upd_card.append(upd_inner)
-        content.append(upd_card)
-        return self._build_scrolled_page(content)
+        upd_group.append(actions)
+        page.append(upd_group)
+
+        self._lang_group_title = lang_group.get_first_child()
+        self._upd_group_title = upd_group.get_first_child()
+        return self._build_content_page(page)
 
     # ---- página: sobre ---------------------------------------------------
 
     def _build_about_page(self) -> Gtk.Widget:
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_start=24, margin_end=24, margin_top=20, margin_bottom=24)
-        content.append(self._build_page_header("about_page_title", "about_page_desc"))
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, css_classes=["panel-about-card"])
-        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-        logo = Gtk.Box(css_classes=["panel-about-logo"], valign=Gtk.Align.START)
-        logo_icon = Gtk.Image.new_from_icon_name("applications-system-symbolic")
-        logo_icon.set_pixel_size(30)
-        logo.append(logo_icon)
-        top.append(logo)
-        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, valign=Gtk.Align.CENTER)
-        self._about_name = Gtk.Label(label=self._t("app_title"), xalign=0, css_classes=["panel-card-title"])
-        self._about_version = Gtk.Label(label=self._t("version_label", version=__version__), xalign=0, css_classes=["panel-card-meta"])
-        title_box.append(self._about_name)
-        title_box.append(self._about_version)
-        top.append(title_box)
-        card.append(top)
-        self._about_description = Gtk.Label(label=self._t("about_description"), xalign=0, wrap=True, css_classes=["panel-section-desc"])
-        card.append(self._about_description)
-        card.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
-        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self._about_rows: dict[str, tuple[Gtk.Label, Gtk.Label, str]] = {}
-        for key, label_key, value in (
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        about = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["panel-about"])
+
+        mark = Gtk.Image.new_from_icon_name("applications-system-symbolic")
+        mark.set_pixel_size(40)
+        mark.set_halign(Gtk.Align.START)
+        mark.add_css_class("panel-about-mark")
+        about.append(mark)
+
+        self._about_name = Gtk.Label(label=self._t("app_title"), xalign=0, css_classes=["panel-about-name"])
+        self._about_version = Gtk.Label(label=self._t("version_label", version=__version__), xalign=0, css_classes=["panel-about-version"])
+        self._about_description = Gtk.Label(label=self._t("about_description"), xalign=0, wrap=True, css_classes=["panel-about-desc"])
+        about.append(self._about_name)
+        about.append(self._about_version)
+        about.append(self._about_description)
+
+        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, css_classes=["panel-about-details"])
+        self._about_rows = {}
+        rows = [
             ("version", "about_version", __version__),
             ("tech", "about_tech", self._t("about_tech_value")),
-            ("theme", "about_theme", self._t("about_theme_value")),
+            ("theme", "about_theme", self._t("about_theme_dynamic")),
             ("license", "about_license", self._t("about_license_value")),
-        ):
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, css_classes=["panel-settings-row"])
-            name = Gtk.Label(label=self._t(label_key), xalign=0, hexpand=True, css_classes=["panel-card-meta"])
+        ]
+        for key, label_key, value in rows:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, css_classes=["panel-about-row"])
+            name = Gtk.Label(label=self._t(label_key), xalign=0, hexpand=True, css_classes=["panel-about-key"])
             val = Gtk.Label(label=value, xalign=1, wrap=True, css_classes=["panel-about-value"])
             row.append(name)
             row.append(val)
@@ -529,9 +529,9 @@ class PanelWindow(Adw.ApplicationWindow):
             self._about_rows[key] = (name, val, label_key)
             if key == "theme":
                 self._about_theme_value = val
-        card.append(details)
-        content.append(card)
-        return self._build_scrolled_page(content)
+        about.append(details)
+        page.append(about)
+        return self._build_content_page(page)
 
     # ---- navegação -------------------------------------------------------
 
@@ -928,10 +928,12 @@ class PanelWindow(Adw.ApplicationWindow):
         if result.has_update:
             self._update_status_value.add_css_class("panel-update-state-available")
             self._update_now_btn.set_sensitive(bool(result.supported))
+            self._set_update_dot("ok")
         else:
             is_ok = (not result.error) and (result.supported or result.message_key in {"update_no_git", "update_up_to_date"})
             self._update_status_value.add_css_class("panel-update-state-ok" if is_ok else "panel-update-state-error")
             self._update_now_btn.set_sensitive(False)
+            self._set_update_dot("ok" if is_ok else "error")
         self._version_label.set_label(self._t("version_label", version=current_version()))
         return False
 
@@ -959,12 +961,14 @@ class PanelWindow(Adw.ApplicationWindow):
         if result.ok:
             self._update_status_value.add_css_class("panel-update-state-ok")
             self._update_now_btn.set_sensitive(False)
+            self._set_update_dot("ok")
             if result.backup_path:
                 self._backup_label.set_label(self._t("backup_created", path=result.backup_path) + " " + self._t("restart_needed"))
                 self._backup_label.set_visible(True)
             self._toast(self._t("update_done"))
         else:
             self._update_status_value.add_css_class("panel-update-state-error")
+            self._set_update_dot("error")
             if result.backup_path:
                 self._backup_label.set_label(self._t("restore_backup", path=result.backup_path))
                 self._backup_label.set_visible(True)
@@ -978,6 +982,14 @@ class PanelWindow(Adw.ApplicationWindow):
         if not open_backups_folder():
             self._toast(self._t("backups_dir_missing"))
 
+    def _set_update_dot(self, state: str) -> None:
+        dot = getattr(self, "_update_status_dot", None)
+        if not isinstance(dot, Gtk.Widget):
+            return
+        for cls in ("panel-status-dot-idle", "panel-status-dot-ok", "panel-status-dot-running", "panel-status-dot-error"):
+            dot.remove_css_class(cls)
+        dot.add_css_class(f"panel-status-dot-{state}")
+
     def _set_update_busy(self, busy: bool, status: str | None = None) -> None:
         self._update_busy = busy
         self._check_update_btn.set_sensitive(not busy)
@@ -987,8 +999,9 @@ class PanelWindow(Adw.ApplicationWindow):
         else:
             self._update_spinner.stop()
         if status:
-            self._update_status_value.set_css_classes(["panel-update-state", "panel-status-line-running"])
+            self._update_status_value.set_css_classes(["panel-updates-status", "panel-tool-status-running"])
             self._update_status_value.set_label(status)
+            self._set_update_dot("running")
 
     # ---- idioma ----------------------------------------------------------
 
@@ -997,41 +1010,26 @@ class PanelWindow(Adw.ApplicationWindow):
         self._header_title.set_label(nav_label(self._current_page, self._lang))
         self._about_button.set_tooltip_text(self._t("about"))
         self._nav_title.set_label(self._t("nav"))
+
         for key, button in self._nav.items():
-            button.set_tooltip_text(nav_label(key, self._lang))
+            label = nav_label(key, self._lang)
+            button.set_tooltip_text(label)
             child = button.get_child()
             if isinstance(child, Gtk.Box):
-                label = child.get_first_child()
-                if label is not None:
-                    label = label.get_next_sibling()
-                if isinstance(label, Gtk.Label):
-                    label.set_label(nav_label(key, self._lang))
-        self._side_status_label.set_label(self._t("system_ready"))
-        if not self._running:
-            self._set_status(self._t("status_ready"), "", "idle", self._t("mode_idle"))
+                node = child.get_first_child()
+                while node is not None:
+                    if isinstance(node, Gtk.Label) and "panel-nav-label" in node.get_css_classes():
+                        node.set_label(label)
+                        break
+                    node = node.get_next_sibling()
+
+        if hasattr(self, "_footer_widgets"):
+            if not self._running:
+                self._set_status(self._t("status_ready"), "", "idle", self._t("mode_idle"))
+            self._footer_widgets["shortcuts"].set_label(self._t("footer_shortcuts"))
         self._update_theme_labels(self._theme.colors)
 
-        for key in ("quick_access", "tools_available", "terminal_title", "settings_title", "about_page_title"):
-            title = getattr(self, f"_{key}_title", None)
-            desc = getattr(self, f"_{key}_desc", None)
-            if isinstance(title, Gtk.Label):
-                title.set_label(self._t(key))
-            if isinstance(desc, Gtk.Label):
-                desc.set_label(self._t(f"{key.replace('_title', '')}_desc") if key != "quick_access" else self._t("quick_access_desc"))
-
-        self._eyebrow.set_label(self._t("eyebrow"))
-        self._hero_title.set_label(self._t("hero_title"))
-        self._hero_desc.set_label(self._t("hero_desc"))
-        self._hero_chip_tools.set_label(self._t("hero_chip_tools", count=len(get_actions())))
-        stat_labels = {
-            "tools": ("stat_tools", "stat_tools_desc"),
-            "term": ("stat_terminal", "stat_terminal_desc"),
-            "theme": ("stat_theme", "stat_theme_desc"),
-        }
-        for key, (title_key, desc_key) in stat_labels.items():
-            getattr(self, f"_stat_{key}_title").set_label(self._t(title_key))
-            getattr(self, f"_stat_{key}_desc").set_label(self._t(desc_key))
-
+        # Terminal
         self._terminal_output_label.set_label(self._t("terminal_output"))
         self._minimize_button.set_tooltip_text(self._t("restore_output") if self._minimize_button.get_active() else self._t("minimize_output"))
         self._stop_button.set_tooltip_text(self._t("stop_execution"))
@@ -1040,48 +1038,54 @@ class PanelWindow(Adw.ApplicationWindow):
         self._send_button.set_label(self._t("send"))
         self._entry.set_placeholder_text(self._t("terminal_placeholder_running") if self._running else self._t("terminal_placeholder_idle"))
 
+        # Action rows
         for action in get_actions():
             for item in self._rows.get(action.id, []):
-                meta = item.get("meta")
-                if isinstance(meta, Gtk.Label):
-                    if item.get("kind") == "quick":
-                        meta.set_label(self._t("needs_admin") if action.needs_root else self._t("local_action_terminal"))
-                    else:
-                        meta.set_label(self._t("needs_admin") if action.needs_root else self._t("local_action"))
-                for key, getter in (("title", self._action_title), ("desc", self._action_desc)):
-                    widget = item.get(key)
-                    if isinstance(widget, Gtk.Label):
-                        widget.set_label(getter(action))
+                title = item.get("title")
+                if isinstance(title, Gtk.Label):
+                    title.set_label(self._action_title(action))
+                desc = item.get("description")
+                if isinstance(desc, Gtk.Label):
+                    desc.set_label(self._action_desc(action))
+                permission = item.get("permission")
+                if isinstance(permission, Gtk.Label):
+                    permission.set_label(self._t("permission_admin") if action.needs_root else self._t("permission_local"))
+                category = item.get("category")
+                if isinstance(category, Gtk.Label):
+                    category.set_label(self._t("category_system"))
                 status = item.get("status")
                 if isinstance(status, Gtk.Label) and not self._running:
                     has_state = any(
                         status.has_css_class(c)
-                        for c in ("panel-status-line-running", "panel-status-line-ok", "panel-status-line-error")
+                        for c in ("panel-tool-status-running", "panel-tool-status-ok", "panel-tool-status-error")
                     )
                     if not has_state:
                         status.set_label(self._t("ready_to_run"))
-                availability = item.get("availability")
-                if isinstance(availability, Gtk.Label):
-                    availability.set_label(self._t("available"))
-                cta = item.get("cta")
-                if isinstance(cta, Gtk.Label) and not (self._running and self._active_action_id == action.id):
-                    cta.set_label(self._t("run"))
                 button = item.get("button")
-                if isinstance(button, Gtk.Button) and item.get("kind") == "quick" and not (self._running and self._active_action_id == action.id):
+                if isinstance(button, Gtk.Button) and not (self._running and self._active_action_id == action.id):
                     button.set_label(self._t("run"))
 
-        self._lang_section_title.set_label(self._t("language_section"))
-        self._lang_section_desc.set_label(self._t("language_section_desc"))
-        self._lang_label.set_label(self._t("language_label"))
-        self._upd_section_title.set_label(self._t("updates_section"))
-        self._upd_section_desc.set_label(self._t("updates_section_desc"))
-        self._update_status_prefix.set_label(self._t("update_status_label") + ":")
+        # Settings
+        if hasattr(self, "_lang_group_title") and isinstance(self._lang_group_title, Gtk.Label):
+            self._lang_group_title.set_label(self._t("language_section"))
+        if hasattr(self, "_upd_group_title") and isinstance(self._upd_group_title, Gtk.Label):
+            self._upd_group_title.set_label(self._t("updates_section"))
+        for row, label_key, desc_key in getattr(self, "_setting_rows", []):
+            text_box = row.get_first_child()
+            if isinstance(text_box, Gtk.Box):
+                lbl = text_box.get_first_child()
+                desc = lbl.get_next_sibling() if lbl is not None else None
+                if isinstance(lbl, Gtk.Label):
+                    lbl.set_label(self._t(label_key))
+                if isinstance(desc, Gtk.Label) and desc_key:
+                    desc.set_label(self._t(desc_key))
         self._check_update_btn.set_label(self._t("check_updates"))
         self._update_now_btn.set_label(self._t("update_now"))
         self._open_backups_btn.set_label(self._t("open_backups"))
         self._version_label.set_label(self._t("version_label", version=current_version()))
         self._last_check_label.set_label(self._t("last_checked", value=self._last_update_check or self._t("never")))
 
+        # About
         self._about_name.set_label(self._t("app_title"))
         self._about_description.set_label(self._t("about_description"))
         self._about_version.set_label(self._t("version_label", version=__version__))
@@ -1091,6 +1095,8 @@ class PanelWindow(Adw.ApplicationWindow):
                 val.set_label(__version__)
             elif key == "tech":
                 val.set_label(self._t("about_tech_value"))
+            elif key == "theme":
+                val.set_label(self._t("about_theme_dynamic"))
             elif key == "license":
                 val.set_label(self._t("about_license_value"))
         self._update_theme_labels(self._theme.colors)
