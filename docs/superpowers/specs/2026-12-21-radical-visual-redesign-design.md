@@ -63,6 +63,7 @@ Construtores pequenos e tipados, todos retornando `Gtk.Widget` com classes CSS p
 - `tool_row(action, ...)` — ícone linear, nome, descrição, permissão, estado e ação de execução; usado na Visão geral e em Ações.
 - `setting_row(label, description, control)` — linha de configuração com rótulo à esquerda e controle alinhado à direita.
 - `status_dot(state)` — indicador pequeno de estado (pronto/executando/erro).
+- `sidebar_footer()` — bloco único de rodapé com estado global, modo e atalhos; substitui o cartão de status e a barra inferior.
 
 Nada de `Adw.Clamp` dentro desses componentes. Botões primários são compactos (altura ~30px), não grandes.
 
@@ -70,7 +71,8 @@ Nada de `Adw.Clamp` dentro desses componentes. Botões primários são compactos
 
 - **`app/window.py`**: remover `_build_scrolled_page()` com clamp de 860px; páginas passam a usar contêiner de largura adaptável com margens controladas por classes aplicadas em `_on_width_changed()` (`.panel-wide`, `.panel-compact`). Nenhuma página usa `Adw.Clamp` estreito.
 - **Sidebar**: 232–248px no modo amplo (alvo 240px); rail de ícones de ~72px somente abaixo de 1120px, para que 1366×768 e 1280×720 mantenham a sidebar completa com identidade. Marca no topo; "NAVEGAÇÃO" como rótulo discreto; itens sem borda e sem chevron; estado ativo com superfície sutil, texto/ícone em acento e marcador vertical pequeno; status do sistema na parte inferior sem caixa.
-- **Barra superior**: `Adw.HeaderBar` compacta com nome da seção, botão de informações/Sobre e ações da janela; sem altura extra.
+- **Status global unificado**: a barra inferior atual (`panel-statusbar`, `_status_label`, `_mode_pill`, dica `Ctrl+1–5`) é removida. `_set_status()` e `_set_busy_ui()` passam a escrever no rodapé da sidebar: um bloco único com ponto de estado, texto pronto/executando/sucesso/erro, modo e dica de atalhos em segunda linha discreta. A sidebar deixa de ter um "cartão de status" separado do rodapé. No rail compacto, texto some e o ponto de estado permanece; o detalhe continua disponível na página Terminal.
+- **Barra superior**: `Adw.HeaderBar` compacta com nome da seção, botão de informações/Sobre e ações da janela; sem altura extra e sem pill de estado global.
 - **Visão geral**: cabeçalho com título e descrição; tira de status com Ferramentas=2, Terminal=disponível, Tema=automático, Sistema=pronto; lista de ferramentas em linhas largas com ícone linear, nome, descrição, permissão e botão Executar.
 - **Ações**: lista vertical de ferramentas com separadores de 1px entre itens; colunas de ícone, nome+descrição, categoria, permissões, estado e ação; preparada para mais ferramentas via laço sobre `get_actions()`. Manter as duas ações existentes.
 - **Terminal**: uma única superfície cobrindo quase toda a área; faixa de cabeçalho fina com estado e botões小 (parar/copiar/limpar/minimizar); `Gtk.TextView` monoespaçado com cores ANSI dos tokens; campo de entrada integrado na base com prompt `$` e botão Enviar compacto; scroll funcional. PTY e `_sync_terminal_size()` inalterados.
@@ -87,7 +89,7 @@ Nada de `Adw.Clamp` dentro desses componentes. Botões primários são compactos
 ### i18n e testes
 
 - Adicionar chaves novas (tira de status, categoria, permissões, rótulos de estado) em `pt_BR` e `en_US` em `app/i18n.py`; manter as chaves existentes usadas por runtime e testes.
-- Atualizar `tests/test_visual_language.py` para o novo contrato de classes (remover classes mortas do reprovado, exigir as novas).
+- Atualizar `tests/test_visual_language.py` para o novo contrato de classes (remover classes mortas do reprovado, exigir as novas, incluindo o rodapé unificado e a ausência de barra inferior).
 - Adicionar `tests/test_components.py` cobrindo as primitivas compartilhadas.
 - Manter e estender `tests/test_window_helpers.py`: navegação, atalhos, `ansi_palette`, `layout_mode`, wiring do PTY, clipboard GTK 4, ausência de clamp estreito.
 - Ajustar `tests/test_theme_tokens.py` para permitir e fixar a calibração charcoal (hex permitidos apenas nos tokens de superfície; acento dinâmico continua prevalecendo).
