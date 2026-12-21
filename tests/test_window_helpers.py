@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import unittest
 from unittest.mock import patch
 
@@ -83,9 +85,8 @@ class WindowHelperTest(unittest.TestCase):
             self.assertTrue(window.animations_enabled())
 
     def test_layout_mode(self) -> None:
-        self.assertEqual(window.layout_mode(1920), "wide")
-        self.assertEqual(window.layout_mode(1366), "wide")
-        self.assertEqual(window.layout_mode(1280), "compact")
+        for width in (1920, 1600, 1366, 1280, 1120):
+            self.assertEqual(window.layout_mode(width), "wide", width)
         self.assertEqual(window.layout_mode(1024), "compact")
 
     def test_runtime_wiring_preserves_real_pty_and_language(self) -> None:
@@ -105,6 +106,20 @@ class WindowHelperTest(unittest.TestCase):
         ):
             self.assertIn(token, source, token)
 
+
+    def test_shell_has_unified_status_and_no_bottom_bar(self) -> None:
+        source = Path(window.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("def _build_status_bar", source)
+        self.assertNotIn("def _build_side_card", source)
+        self.assertIn("panel-sidebar-footer", source)
+        self.assertIn("_sidebar_footer_widgets", source)
+        self.assertNotIn("Adw.Clamp", source)
+        self.assertIn("set_min_sidebar_width(232)", source)
+        self.assertIn("set_max_sidebar_width(248)", source)
+
+    def test_compact_rail_keeps_status_dot(self) -> None:
+        css = Path(window.__file__).with_name("theme.css").read_text(encoding="utf-8")
+        self.assertIn(".panel-compact-sidebar .panel-footer-dot", css)
 
     def test_new_redesign_keys_exist_in_both_languages(self) -> None:
         from app.i18n import _STRINGS

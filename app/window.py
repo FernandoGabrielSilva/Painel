@@ -18,6 +18,7 @@ from .config import load_config, save_config
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, get_language, t
 from .runner import ScriptRunner
 from .theme import SystemColors, ThemeManager, theme_css_text
+from .components import app_mark, sidebar_footer, status_dot
 from .updater import (
     check_for_updates,
     current_version,
@@ -36,7 +37,7 @@ NAV_ITEMS: tuple[tuple[str, str], ...] = (
 )
 _PAGES = tuple(key for key, _ in NAV_ITEMS)
 _TRANSITION_MS = 220
-_COMPACT_WIDTH = 1366
+_COMPACT_WIDTH = 1120
 
 _ANSI_COLORS = {
     "30": "ansi-dim",
@@ -168,10 +169,8 @@ class PanelWindow(Adw.ApplicationWindow):
     def _update_theme_labels(self, colors: SystemColors) -> None:
         mode = self._t("theme_dark") if colors.dark else self._t("theme_light")
         source = colors.source or "GTK"
-        if hasattr(self, "_theme_label"):
-            self._theme_label.set_label(self._t("theme_label", source=source, mode=mode))
-        if hasattr(self, "_hero_theme_label"):
-            self._hero_theme_label.set_label(self._t("theme_follows", source=source, mode=mode.lower()))
+        if hasattr(self, "_footer_widgets"):
+            self._footer_widgets["theme"].set_label(self._t("theme_label", source=source, mode=mode))
         if hasattr(self, "_about_theme_value"):
             self._about_theme_value.set_label(f"{source} · {mode}")
 
@@ -198,8 +197,8 @@ class PanelWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._build_about_page(), "about")
 
         split = Adw.NavigationSplitView()
-        split.set_min_sidebar_width(200)
-        split.set_max_sidebar_width(240)
+        split.set_min_sidebar_width(232)
+        split.set_max_sidebar_width(248)
         split.set_content(self._build_page(self._t("app_title"), self._stack))
         split.set_sidebar(self._build_sidebar())
         self._split = split
@@ -207,19 +206,19 @@ class PanelWindow(Adw.ApplicationWindow):
         self._toasts = Adw.ToastOverlay()
         self._toasts.set_child(split)
         root.set_content(self._toasts)
-        root.add_bottom_bar(self._build_status_bar())
 
     def _build_page(self, title: str, child: Gtk.Widget) -> Adw.NavigationPage:
         page = Adw.NavigationPage(title=title)
         page.set_child(child)
         return page
 
-    def _build_scrolled_page(self, child: Gtk.Widget, maximum_size: int = 860) -> Gtk.Widget:
-        clamp = Adw.Clamp(maximum_size=maximum_size, tightening_threshold=maximum_size - 80)
-        clamp.set_child(child)
+    def _build_content_page(self, child: Gtk.Widget) -> Gtk.Widget:
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content.add_css_class("panel-content")
+        content.append(child)
         scroll = Gtk.ScrolledWindow(vexpand=True)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_child(clamp)
+        scroll.set_child(content)
         return scroll
 
     def _build_about_button(self) -> Gtk.Widget:
@@ -237,106 +236,61 @@ class PanelWindow(Adw.ApplicationWindow):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=10,
+            spacing=4,
             css_classes=["panel-sidebar"],
         )
         scroll.set_child(box)
         page.set_child(scroll)
 
-        brand = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, margin_start=14, margin_end=14, margin_top=18, margin_bottom=6)
-        logo = Gtk.Box(css_classes=["panel-brand-mark"], valign=Gtk.Align.CENTER)
-        icon = Gtk.Image.new_from_icon_name("applications-system-symbolic")
-        icon.set_pixel_size(20)
-        logo.append(icon)
-        brand.append(logo)
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, spacing=1)
-        texts.append(Gtk.Label(label="PAINEL", xalign=0, css_classes=["panel-brand"]))
-        texts.append(Gtk.Label(label="SYSTEM TOOLS", xalign=0, css_classes=["panel-brand-sub"]))
-        brand.append(texts)
-        box.append(brand)
-        box.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_start=14, margin_end=14))
+        box.append(app_mark())
 
-        nav_box = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=4,
-            margin_start=10,
-            margin_end=10,
-            margin_top=8,
-        )
         self._nav_title = Gtk.Label(
             label=self._t("nav"),
             xalign=0,
-            margin_start=10,
-            margin_bottom=2,
             css_classes=["panel-side-section"],
         )
-        nav_box.append(self._nav_title)
+        box.append(self._nav_title)
+
+        nav_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self._nav_markers = {}
         for key, icon_name in NAV_ITEMS:
             button = self._nav_button(key, icon_name)
             button.connect("clicked", self._on_nav_clicked, key)
             nav_box.append(button)
             self._nav[key] = button
         box.append(nav_box)
+
+        spacer = Gtk.Box(vexpand=True)
+        box.append(spacer)
+
+        footer, footer_widgets = sidebar_footer()  # panel-sidebar-footer
+        self._footer_widgets = footer_widgets
+        self._footer_widgets["status"].set_label(self._t("status_ready"))
+        self._footer_widgets["mode"].set_label(self._t("footer_mode", mode=self._t("mode_idle")))
+        self._footer_widgets["shortcuts"].set_label(self._t("footer_shortcuts"))
+        box.append(footer)
         self._set_active_nav("overview")
-        box.append(Gtk.Box(vexpand=True))
-        box.append(self._build_side_card())
         return page
+
+    def _sidebar_footer_widgets(self) -> dict[str, Gtk.Widget]:
+        return self._footer_widgets
 
     def _nav_button(self, key: str, icon_name: str) -> Gtk.Button:
         label = nav_label(key, self._lang)
         button = Gtk.Button(css_classes=["panel-nav", "panel-focus"], tooltip_text=label)
-        child = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, margin_start=12, margin_end=10, margin_top=8, margin_bottom=8)
+        child = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        marker = Gtk.Box(css_classes=["panel-nav-marker"], valign=Gtk.Align.CENTER)
+        marker.set_visible(False)
+        self._nav_markers[key] = marker
+        child.append(marker)
         icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(18)
+        icon.set_pixel_size(16)
         icon.add_css_class("panel-nav-icon")
+        icon.set_valign(Gtk.Align.CENTER)
         child.append(icon)
         child.append(Gtk.Label(label=label, xalign=0, hexpand=True, css_classes=["panel-nav-label"]))
-        chevron = Gtk.Label(label="›", valign=Gtk.Align.CENTER, css_classes=["panel-nav-chevron"])
-        child.append(chevron)
         button.set_child(child)
         return button
-
-    def _build_side_card(self) -> Gtk.Widget:
-        card = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=8,
-            css_classes=["panel-status-card"],
-            margin_start=10,
-            margin_end=10,
-            margin_bottom=12,
-        )
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
-        dot = Gtk.Box(css_classes=["panel-online-dot"], valign=Gtk.Align.START)
-        row.append(dot)
-        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        self._side_status_label = Gtk.Label(label=self._t("system_ready"), xalign=0, css_classes=["panel-online-label"])
-        self._theme_label = Gtk.Label(label=self._t("theme_detecting"), xalign=0, wrap=True, css_classes=["panel-theme-meta"])
-        labels.append(self._side_status_label)
-        labels.append(self._theme_label)
-        row.append(labels)
-        card.append(row)
-        return card
-
-    def _build_status_bar(self) -> Gtk.Widget:
-        bar = Gtk.Box(
-            orientation=Gtk.Orientation.HORIZONTAL,
-            spacing=10,
-            margin_start=16,
-            margin_end=16,
-            margin_top=6,
-            margin_bottom=6,
-            css_classes=["panel-statusbar"],
-        )
-        self._status_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
-        self._status_icon.set_pixel_size(14)
-        self._status_label = Gtk.Label(label=self._t("status_ready"), xalign=0, hexpand=True)
-        self._mode_pill = Gtk.Label(label=self._t("mode_idle"), css_classes=["panel-mode-pill"])
-        self._shortcuts_label = Gtk.Label(label="Ctrl+1–5", css_classes=["panel-meta"])
-        bar.append(self._status_icon)
-        bar.append(self._status_label)
-        bar.append(self._shortcuts_label)
-        bar.append(self._mode_pill)
-        return bar
 
     # ---- página: visão geral ---------------------------------------------
 
@@ -750,7 +704,11 @@ class PanelWindow(Adw.ApplicationWindow):
 
     def _set_active_nav(self, key: str) -> None:
         for name, button in self._nav.items():
-            button.set_css_classes(["panel-nav", "panel-focus"] + (["panel-nav-active"] if name == key else []))
+            active = name == key
+            button.set_css_classes(["panel-nav", "panel-focus"] + (["panel-nav-active"] if active else []))
+            marker = self._nav_markers.get(name)
+            if marker is not None:
+                marker.set_visible(active)
 
     def _show_page(self, key: str) -> None:
         if key == self._current_page:
@@ -787,20 +745,35 @@ class PanelWindow(Adw.ApplicationWindow):
         self._layout_mode = mode
         compact = mode == "compact"
         if compact:
-            self._split.set_min_sidebar_width(68)
-            self._split.set_max_sidebar_width(68)
+            self._split.set_min_sidebar_width(72)
+            self._split.set_max_sidebar_width(72)
         else:
-            self._split.set_min_sidebar_width(200)
-            self._split.set_max_sidebar_width(240)
-        for child in self._sidebar_widgets():
-            child.set_css_classes([*(c for c in child.get_css_classes() if c != "panel-compact-sidebar"), *(["panel-compact-sidebar"] if compact else [])])
+            self._split.set_min_sidebar_width(232)
+            self._split.set_max_sidebar_width(248)
+        for widget in self._layout_widgets():
+            classes = [c for c in widget.get_css_classes() if c not in ("panel-compact-sidebar", "panel-wide", "panel-compact")]
+            classes.append("panel-compact-sidebar" if compact else "panel-wide")
+            if compact:
+                classes.append("panel-compact")
+            widget.set_css_classes(classes)
 
-    def _sidebar_widgets(self) -> list[Gtk.Widget]:
-        content = self._split.get_sidebar()
-        if content is None:
-            return []
-        child = content.get_child()
-        return [child] if child is not None else []
+    def _layout_widgets(self) -> list[Gtk.Widget]:
+        widgets: list[Gtk.Widget] = []
+        sidebar = self._split.get_sidebar()
+        if sidebar is not None and sidebar.get_child() is not None:
+            widgets.append(sidebar.get_child())
+        # content box inside scrolled window
+        content_page = self._split.get_content()
+        if content_page is not None:
+            stack = content_page.get_child()
+            if isinstance(stack, Gtk.Stack):
+                for page_name in _PAGES:
+                    page = stack.get_child_by_name(page_name)
+                    if isinstance(page, Gtk.ScrolledWindow):
+                        child = page.get_child()
+                        if child is not None:
+                            widgets.append(child)
+        return widgets
 
     # ---- interação -------------------------------------------------------
 
@@ -940,7 +913,10 @@ class PanelWindow(Adw.ApplicationWindow):
         self._entry.set_sensitive(busy)
         self._send_button.set_sensitive(busy)
         self._terminal_state.set_label(self._t("mode_running") if busy else self._t("mode_idle"))
-        self._terminal_state.set_css_classes(["panel-terminal-chip"] + (["panel-status-running"] if busy else []))
+        classes = ["panel-terminal-state"]
+        if busy:
+            classes.append("panel-tool-status-running")
+        self._terminal_state.set_css_classes(classes)
         self._entry.set_placeholder_text(
             self._t("terminal_placeholder_running") if busy else self._t("terminal_placeholder_idle")
         )
@@ -1006,26 +982,20 @@ class PanelWindow(Adw.ApplicationWindow):
         self._scroll_terminal_to_end()
 
     def _set_status(self, text: str, css_class: str, mode: str, mode_label: str | None = None) -> None:
-        self._status_label.set_label(text)
-        self._mode_pill.set_label(mode_label or mode)
-        for cls in ("panel-status-ok", "panel-status-error", "panel-status-running"):
-            self._status_label.remove_css_class(cls)
-            self._status_icon.remove_css_class(cls)
-        for cls in ("panel-mode-ok", "panel-mode-error"):
-            self._mode_pill.remove_css_class(cls)
-        if css_class:
-            self._status_label.add_css_class(css_class)
-            self._status_icon.add_css_class(css_class)
-        if mode == "success":
-            self._mode_pill.add_css_class("panel-mode-ok")
-            self._status_icon.set_from_icon_name("emblem-ok-symbolic")
-        elif mode == "error":
-            self._mode_pill.add_css_class("panel-mode-error")
-            self._status_icon.set_from_icon_name("dialog-error-symbolic")
-        elif mode == "running":
-            self._status_icon.set_from_icon_name("system-run-symbolic")
-        else:
-            self._status_icon.set_from_icon_name("emblem-ok-symbolic")
+        footer = self._sidebar_footer_widgets()
+        status = footer["status"]
+        dot = footer["dot"]
+        mode_widget = footer["mode"]
+        if isinstance(status, Gtk.Label):
+            status.set_label(text)
+        mode_text = mode_label or mode
+        if isinstance(mode_widget, Gtk.Label):
+            mode_widget.set_label(self._t("footer_mode", mode=mode_text))
+        state = {"success": "ok", "error": "error", "running": "running"}.get(mode, "idle")
+        if isinstance(dot, Gtk.Widget):
+            for cls in ("panel-status-dot-idle", "panel-status-dot-ok", "panel-status-dot-running", "panel-status-dot-error"):
+                dot.remove_css_class(cls)
+            dot.add_css_class(f"panel-status-dot-{state}")
 
     def _set_action_status(self, action_id: str, text: str, state: str) -> None:
         for item in self._rows.get(action_id, []):
