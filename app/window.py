@@ -291,9 +291,7 @@ class PanelWindow(Adw.ApplicationWindow):
         icon.add_css_class("panel-nav-icon")
         child.append(icon)
         child.append(Gtk.Label(label=label, xalign=0, hexpand=True, css_classes=["panel-nav-label"]))
-        chevron = Gtk.Image.new_from_icon_name("go-next-symbolic")
-        chevron.set_pixel_size(13)
-        chevron.add_css_class("panel-nav-chevron")
+        chevron = Gtk.Label(label="›", valign=Gtk.Align.CENTER, css_classes=["panel-nav-chevron"])
         child.append(chevron)
         button.set_child(child)
         return button
@@ -842,7 +840,8 @@ class PanelWindow(Adw.ApplicationWindow):
         text = self._buffer.get_text(start, end, True)
         display = Gdk.Display.get_default()
         if display is not None:
-            display.get_clipboard().set_text(text)
+            clipboard = display.get_clipboard()
+            clipboard.set_content(Gdk.ContentProvider.new_for_value(text))
             self._toast(self._t("output_copied"))
         else:
             self._toast(self._t("clipboard_unavailable"))
