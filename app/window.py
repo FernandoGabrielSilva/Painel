@@ -351,6 +351,9 @@ class PanelWindow(Adw.ApplicationWindow):
         page.append(list_box)
         return self._build_content_page(page)
 
+    def _register_action(self, action: Action, widgets: dict[str, Gtk.Widget]) -> None:
+        self._rows.setdefault(action.id, []).append(widgets)
+
     # ---- página: terminal -------------------------------------------------
 
     def _build_terminal_page(self) -> Gtk.Widget:
