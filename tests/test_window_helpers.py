@@ -106,5 +106,20 @@ class WindowHelperTest(unittest.TestCase):
             self.assertIn(token, source, token)
 
 
+    def test_new_redesign_keys_exist_in_both_languages(self) -> None:
+        from app.i18n import _STRINGS
+        keys = (
+            "overview_desc", "status_tools", "status_terminal", "status_theme",
+            "status_system", "status_value_ready", "status_value_available",
+            "status_value_auto", "category_system", "permission_admin",
+            "permission_local", "footer_ready", "footer_mode", "footer_shortcuts",
+            "about_theme_dynamic", "updates_auto_backup",
+        )
+        for language in ("pt_BR", "en_US"):
+            for key in keys:
+                self.assertIn(key, _STRINGS[language], f"{language}:{key}")
+                self.assertTrue(_STRINGS[language][key], f"{language}:{key}")
+
+
 if __name__ == "__main__":
     unittest.main()
