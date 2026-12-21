@@ -18,7 +18,7 @@ from .config import load_config, save_config
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, get_language, t
 from .runner import ScriptRunner
 from .theme import SystemColors, ThemeManager, theme_css_text
-from .components import app_mark, sidebar_footer, status_dot
+from .components import app_mark, section_header, setting_row, sidebar_footer, status_dot, status_strip, tool_row
 from .updater import (
     check_for_updates,
     current_version,
@@ -295,218 +295,61 @@ class PanelWindow(Adw.ApplicationWindow):
     # ---- página: visão geral ---------------------------------------------
 
     def _build_overview_page(self) -> Gtk.Widget:
-        content = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=20,
-            margin_start=24,
-            margin_end=24,
-            margin_top=20,
-            margin_bottom=24,
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        page.append(section_header(self._t("overview"), self._t("overview_desc")))
+
+        strip = status_strip(
+            [
+                (self._t("status_tools"), str(len(get_actions()))),
+                (self._t("status_terminal"), self._t("status_value_available")),
+                (self._t("status_theme"), self._t("status_value_auto")),
+                (self._t("status_system"), self._t("status_value_ready")),
+            ]
         )
-        content.append(self._build_hero())
-        content.append(self._build_stats())
-        header = self._build_page_header("quick_access", "quick_access_desc")
-        content.append(header)
-        quick_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        page.append(strip)
+
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         for action in get_actions():
-            quick_box.append(self._build_quick_action(action))
-        content.append(quick_box)
-        return self._build_scrolled_page(content)
-
-    def _build_page_header(self, title_key: str, desc_key: str) -> Gtk.Widget:
-        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, css_classes=["panel-page-header"])
-        title = Gtk.Label(label=self._t(title_key), xalign=0, css_classes=["panel-section-title"])
-        desc = Gtk.Label(label=self._t(desc_key), xalign=0, wrap=True, css_classes=["panel-section-desc"])
-        header.append(title)
-        header.append(desc)
-        setattr(self, f"_{title_key}_title", title)
-        setattr(self, f"_{title_key}_desc", desc)
-        return header
-
-    def _build_stats(self) -> Gtk.Widget:
-        flow = Gtk.FlowBox()
-        flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        flow.set_min_children_per_line(1)
-        flow.set_max_children_per_line(3)
-        flow.set_column_spacing(10)
-        flow.set_row_spacing(10)
-        flow.set_homogeneous(True)
-        flow.add_css_class("panel-metric-grid")
-
-        items = (
-            ("applications-utilities-symbolic", str(len(get_actions())), "stat_tools", "stat_tools_desc", "tools"),
-            ("utilities-terminal-symbolic", "PTY", "stat_terminal", "stat_terminal_desc", "term"),
-            ("preferences-color-symbolic", "Auto", "stat_theme", "stat_theme_desc", "theme"),
-        )
-        for icon_name, value, title_key, desc_key, key in items:
-            card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, css_classes=["panel-metric"])
-            tile = Gtk.Box(css_classes=["panel-metric-icon"], valign=Gtk.Align.CENTER)
-            icon = Gtk.Image.new_from_icon_name(icon_name)
-            icon.set_pixel_size(16)
-            icon.set_margin_start(8)
-            icon.set_margin_end(8)
-            icon.set_margin_top(8)
-            icon.set_margin_bottom(8)
-            tile.append(icon)
-            card.append(tile)
-            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
-            top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            value_label = Gtk.Label(label=value, xalign=0, css_classes=["panel-metric-value"])
-            title_label = Gtk.Label(label=self._t(title_key), xalign=0, valign=Gtk.Align.END, css_classes=["panel-metric-label"])
-            top.append(value_label)
-            top.append(title_label)
-            desc_label = Gtk.Label(label=self._t(desc_key), xalign=0, wrap=True, css_classes=["panel-metric-desc"])
-            text.append(top)
-            text.append(desc_label)
-            card.append(text)
-            flow.append(card)
-            setattr(self, f"_stat_{key}_title", title_label)
-            setattr(self, f"_stat_{key}_desc", desc_label)
-        return flow
-
-    def _build_hero(self) -> Gtk.Widget:
-        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16, css_classes=["panel-hero"])
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, valign=Gtk.Align.CENTER, margin_start=8, margin_top=12, margin_bottom=12)
-        self._eyebrow = Gtk.Label(label=self._t("eyebrow"), xalign=0, css_classes=["panel-eyebrow"])
-        self._hero_title = Gtk.Label(label=self._t("hero_title"), xalign=0, wrap=True, css_classes=["panel-hero-title"])
-        self._hero_desc = Gtk.Label(label=self._t("hero_desc"), xalign=0, wrap=True, max_width_chars=58, css_classes=["panel-hero-desc"])
-        texts.append(self._eyebrow)
-        texts.append(self._hero_title)
-        texts.append(self._hero_desc)
-        meta_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, margin_top=4)
-        self._hero_chip_tools = Gtk.Label(label=self._t("hero_chip_tools", count=len(get_actions())), css_classes=["panel-chip"])
-        self._hero_theme_label = Gtk.Label(label=self._t("theme_active"), xalign=0, wrap=True, css_classes=["panel-meta"])
-        meta_row.append(self._hero_chip_tools)
-        meta_row.append(self._hero_theme_label)
-        texts.append(meta_row)
-        hero.append(texts)
-        art_wrap = Gtk.Box(css_classes=["panel-hero-icon-wrap"], valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, margin_end=8, margin_top=12, margin_bottom=12)
-        art = Gtk.Image.new_from_icon_name("preferences-system-symbolic")
-        art.set_pixel_size(36)
-        art.set_margin_start(18)
-        art.set_margin_end(18)
-        art.set_margin_top(18)
-        art.set_margin_bottom(18)
-        art.add_css_class("panel-hero-art")
-        art_wrap.append(art)
-        hero.append(art_wrap)
-        return hero
-
-    def _build_quick_action(self, action: Action) -> Gtk.Widget:
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, css_classes=["panel-quick"])
-        inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, margin_start=12, margin_end=12, margin_top=8, margin_bottom=8)
-        tile = Gtk.Box(css_classes=["panel-card-icon"], valign=Gtk.Align.CENTER)
-        icon = Gtk.Image.new_from_icon_name(action.icon_name)
-        icon.set_pixel_size(18)
-        icon.set_margin_start(8)
-        icon.set_margin_end(8)
-        icon.set_margin_top(8)
-        icon.set_margin_bottom(8)
-        tile.append(icon)
-        inner.append(tile)
-        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-        title_label = Gtk.Label(label=self._action_title(action), xalign=0, wrap=True, css_classes=["panel-card-title"])
-        meta_label = Gtk.Label(
-            label=self._t("needs_admin") if action.needs_root else self._t("local_action_terminal"),
-            xalign=0,
-            wrap=True,
-            css_classes=["panel-card-meta"],
-        )
-        titles.append(title_label)
-        titles.append(meta_label)
-        inner.append(titles)
-        suffix = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, valign=Gtk.Align.CENTER)
-        if action.needs_root:
-            suffix.append(Gtk.Label(label=self._t("admin_badge"), css_classes=["panel-admin-badge"], valign=Gtk.Align.CENTER))
-        spinner = Gtk.Spinner()
-        spinner.set_size_request(16, 16)
-        button = Gtk.Button(label=self._t("run"), valign=Gtk.Align.CENTER, css_classes=["panel-run-btn", "panel-focus"])
-        button.connect("clicked", self._on_execute_clicked, action)
-        suffix.append(spinner)
-        suffix.append(button)
-        inner.append(suffix)
-        row.append(inner)
-        self._register_action(action, {"button": button, "spinner": spinner, "status": None, "meta": meta_label, "kind": "quick", "title": title_label})
-        return row
+            row, widgets = tool_row(
+                action,
+                title=self._action_title(action),
+                description=self._action_desc(action),
+                permission=self._t("permission_admin") if action.needs_root else self._t("permission_local"),
+                category=self._t("category_system"),
+                status=self._t("ready_to_run"),
+                needs_root=action.needs_root,
+                on_execute=self._on_execute_clicked,
+                layout="quick",
+            )
+            self._register_action(action, widgets)
+            list_box.append(row)
+        page.append(list_box)
+        self._overview_strip = strip
+        return self._build_content_page(page)
 
     # ---- página: ações ----------------------------------------------------
 
     def _build_actions_page(self) -> Gtk.Widget:
-        content = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=18,
-            margin_start=24,
-            margin_end=24,
-            margin_top=20,
-            margin_bottom=24,
-        )
-        content.append(self._build_page_header("tools_available", "tools_available_desc"))
-        flow = Gtk.FlowBox()
-        flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        flow.set_min_children_per_line(1)
-        flow.set_max_children_per_line(2)
-        flow.set_column_spacing(12)
-        flow.set_row_spacing(12)
-        flow.set_homogeneous(True)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        page.append(section_header(self._t("tools_available"), self._t("tools_available_desc")))
+
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         for action in get_actions():
-            card, widgets = self._build_action_card(action)
-            flow.append(card)
+            row, widgets = tool_row(
+                action,
+                title=self._action_title(action),
+                description=self._action_desc(action),
+                permission=self._t("permission_admin") if action.needs_root else self._t("permission_local"),
+                category=self._t("category_system"),
+                status=self._t("ready_to_run"),
+                needs_root=action.needs_root,
+                on_execute=self._on_execute_clicked,
+                layout="list",
+            )
             self._register_action(action, widgets)
-        content.append(flow)
-        return self._build_scrolled_page(content)
-
-    def _build_action_card(self, action: Action) -> tuple[Gtk.Widget, dict[str, Gtk.Widget]]:
-        card = Gtk.Button(css_classes=["panel-action-card", "panel-focus"], hexpand=True)
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=16, margin_end=16, margin_top=14, margin_bottom=14)
-        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        tile = Gtk.Box(css_classes=["panel-card-icon"], valign=Gtk.Align.START)
-        icon = Gtk.Image.new_from_icon_name(action.icon_name)
-        icon.set_pixel_size(20)
-        icon.set_margin_start(9)
-        icon.set_margin_end(9)
-        icon.set_margin_top(9)
-        icon.set_margin_bottom(9)
-        tile.append(icon)
-        top.append(tile)
-        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, valign=Gtk.Align.CENTER)
-        title_label = Gtk.Label(label=self._action_title(action), xalign=0, wrap=True, css_classes=["panel-card-title"])
-        meta_label = Gtk.Label(label=self._t("needs_admin") if action.needs_root else self._t("local_action"), xalign=0, wrap=True, css_classes=["panel-card-meta"])
-        title_box.append(title_label)
-        title_box.append(meta_label)
-        top.append(title_box)
-        if action.needs_root:
-            top.append(Gtk.Label(label=self._t("admin_badge"), css_classes=["panel-admin-badge"], valign=Gtk.Align.START))
-        inner.append(top)
-        desc_label = Gtk.Label(label=self._action_desc(action), xalign=0, wrap=True, max_width_chars=48, css_classes=["panel-card-desc"])
-        inner.append(desc_label)
-        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin_top=2)
-        status = Gtk.Label(label=self._t("ready_to_run"), xalign=0, hexpand=True, css_classes=["panel-status-line"])
-        availability = Gtk.Label(label=self._t("available"), xalign=0, css_classes=["panel-availability"])
-        spinner = Gtk.Spinner()
-        spinner.set_size_request(16, 16)
-        cta = Gtk.Label(label=self._t("run"), css_classes=["panel-cta"])
-        footer.append(status)
-        footer.append(availability)
-        footer.append(spinner)
-        footer.append(cta)
-        footer.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-        inner.append(footer)
-        card.set_child(inner)
-        card.connect("clicked", self._on_execute_clicked, action)
-        return card, {
-            "button": card,
-            "spinner": spinner,
-            "cta": cta,
-            "status": status,
-            "meta": meta_label,
-            "availability": availability,
-            "kind": "card",
-            "title": title_label,
-            "desc": desc_label,
-        }
-
-    def _register_action(self, action: Action, widgets: dict[str, Gtk.Widget]) -> None:
-        self._rows.setdefault(action.id, []).append(widgets)
+            list_box.append(row)
+        page.append(list_box)
+        return self._build_content_page(page)
 
     # ---- página: terminal -------------------------------------------------
 
@@ -892,23 +735,29 @@ class PanelWindow(Adw.ApplicationWindow):
     def _set_busy_ui(self, busy: bool, active_id: str | None = None) -> None:
         for action_id, widgets in self._rows.items():
             for item in widgets:
-                button = item["button"]
-                spinner = item["spinner"]
-                assert isinstance(button, Gtk.Button) and isinstance(spinner, Gtk.Spinner)
+                button = item.get("button")
+                spinner = item.get("spinner")
+                if not isinstance(button, Gtk.Button) or not isinstance(spinner, Gtk.Spinner):
+                    continue
                 is_active = busy and action_id == active_id
                 button.set_sensitive(not busy)
                 if is_active:
                     spinner.start()
                 else:
                     spinner.stop()
+                if not item.get("cta") and item.get("kind") != "quick":
+                    button.set_label(self._t("running") if is_active else self._t("run"))
                 cta = item.get("cta")
                 if isinstance(cta, Gtk.Label):
                     cta.set_label(self._t("running") if is_active else self._t("run"))
-                if isinstance(button, Gtk.Button) and item.get("kind") == "quick":
+                if item.get("kind") == "quick":
                     button.set_label(self._t("running") if is_active else self._t("run"))
                 status = item.get("status")
                 if isinstance(status, Gtk.Label) and is_active:
                     status.set_label(self._t("running_in_terminal"))
+                    for cls in ("panel-tool-status-ok", "panel-tool-status-running", "panel-tool-status-error"):
+                        status.remove_css_class(cls)
+                    status.add_css_class("panel-tool-status-running")
         self._stop_button.set_sensitive(busy)
         self._entry.set_sensitive(busy)
         self._send_button.set_sensitive(busy)
@@ -1003,12 +852,19 @@ class PanelWindow(Adw.ApplicationWindow):
             if not isinstance(status, Gtk.Label):
                 continue
             status.set_label(text)
-            for cls in ("panel-status-line-running", "panel-status-line-ok", "panel-status-line-error"):
+            for cls in (
+                "panel-status-line-running",
+                "panel-status-line-ok",
+                "panel-status-line-error",
+                "panel-tool-status-running",
+                "panel-tool-status-ok",
+                "panel-tool-status-error",
+            ):
                 status.remove_css_class(cls)
             mapping = {
-                "running": "panel-status-line-running",
-                "ok": "panel-status-line-ok",
-                "error": "panel-status-line-error",
+                "running": "panel-tool-status-running",
+                "ok": "panel-tool-status-ok",
+                "error": "panel-tool-status-error",
             }
             css = mapping.get(state)
             if css:
